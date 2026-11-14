@@ -1,5 +1,5 @@
 // Бот проходит дела (пошагово, по событиям лога): дверь, щиток барьера, сейф, щиток видеонаблюдения (с дела №11). Запуск из heist3d: node tests/walk.mjs "$PWD/src/logic.js" [с какого дела] [по какое]
-// Кодов: 60 на делах 1–6, 20 на 7–10, 10 на больших; на каждом коде две попытки (разные старты, коды, провода)
+// Кодов: 60 на делах 1–6, 20 на 7–10, 10 на больших; на каждом коде три попытки (разные старты и такты начала, коды, провода)
 const m = await import(process.argv[2]), from = +(process.argv[3] || 1), to = +(process.argv[4] || 21);
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 let r = 777; const rnd = () => (r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
@@ -7,10 +7,10 @@ const all = Array.from({ length: 60 }, () => Array.from({ length: 4 }, () => ABC
 for (let L = from - 1; L < to; L++) {
   const codes = all.slice(0, L < 6 ? 60 : L < 10 ? 20 : 10);
   let won = 0, fail = [], hacked = 0, cctvN = 0;
-  for (const code of codes) for (let att = 0; att < 2; att++) {
+  for (const code of codes) for (let att = 0; att < 3; att++) {
     const lv = m.getLevel(code, L), st = m.startOf(lv, att);
     const cur = { safe: lv.safe ? m.safeFor(code, L, att) : null, panel: lv.gate >= 0 ? m.panelFor(code, L, att) : null };
-    const path = m.solve(lv, { pos: st.s, t: 0, gem: false, note: lv.note < 0, open: lv.door < 0, gateOff: lv.gate < 0 });
+    const path = m.solve(lv, { pos: st.s, t: st.t, gem: false, note: lv.note < 0, open: lv.door < 0, gateOff: lv.gate < 0 });
     const s = m.newSim(lv, att), log = ['g'];
     if (lv.cctv >= 0) cctvN++;
     const ap = e => { log.push(e); if (!m.applyEv(lv, s, e, cur)) throw new Error('отказ ' + e + ' на ' + s.pos); };
@@ -30,5 +30,5 @@ for (let L = from - 1; L < to; L++) {
       if (s.won) won++; else fail.push(code + ':не дошёл');
     } catch (e) { fail.push(code + ':' + e.message); }
   }
-  console.log(`дело ${L + 1}: дошли ${won} из ${codes.length * 2}${cctvN ? `, взламывали камеры ${hacked} из ${cctvN}` : ''}`, fail.slice(0, 3).join(' | '));
+  console.log(`дело ${L + 1}: дошли ${won} из ${codes.length * 3}${cctvN ? `, взламывали камеры ${hacked} из ${cctvN}` : ''}`, fail.slice(0, 3).join(' | '));
 }

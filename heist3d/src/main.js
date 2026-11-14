@@ -32,7 +32,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
-const BUILD = "3d-0.5"; // версия игры: менять при каждой выкладке (и ?v= модулей в index.html)
+const BUILD = "3d-0.6"; // версия игры: менять при каждой выкладке (и ?v= модулей в index.html)
 const TICK_MS = 1300; // длина такта: столько охранник идёт из клетки в клетку
 const APP = "heist3d";
 const $ = (s) => document.querySelector(s);
@@ -800,6 +800,8 @@ let lastCaughtKey = "",
 const src = () =>
   mode === "online" ? N.net.room : mode === "solo" ? solo : null;
 const blind = () => mode === "solo" && !!(solo && solo.blind);
+// здание дела: код комнаты, а после 5 провалов или смены ролей — «код~номер»: то же дело, новая планировка
+const seedOf = (s) => s.code + (s.v ? "~" + s.v : "");
 // роли как в 2D: в онлайне вор — тот, чьё место совпадает с чётностью дела
 function role() {
   if (window.__role) return window.__role; // для проверок
@@ -834,21 +836,22 @@ function partnerName() {
 function sync(full) {
   const s = src();
   if (!s) return;
-  const k = s.code + "|" + s.lvl;
+  const seed = seedOf(s),
+    k = seed + "|" + s.lvl;
   // «Ещё раз» (своё или напарника): то же дело, новая попытка
   const again = !!lv && lvKey === k && simAtt >= 0 && s.att !== simAtt;
   if (!lv || lvKey !== k) {
-    lv = G.getLevel(s.code, s.lvl);
+    lv = G.getLevel(seed, s.lvl);
     lvKey = k;
     full = true;
     ensureTheme(G.themeOf(lv.name).id);
     buildLevel(lv);
   }
   cur = {
-    safe: lv.safe ? G.safeFor(s.code, s.lvl, s.att) : null,
-    door: lv.door >= 0 ? G.doorFor(s.code, s.lvl, s.att) : null,
-    panel: lv.gate >= 0 ? G.panelFor(s.code, s.lvl, s.att) : null,
-    cctv: lv.cctv >= 0 ? G.cctvFor(s.code, s.lvl, s.att) : null,
+    safe: lv.safe ? G.safeFor(seed, s.lvl, s.att) : null,
+    door: lv.door >= 0 ? G.doorFor(seed, s.lvl, s.att) : null,
+    panel: lv.gate >= 0 ? G.panelFor(seed, s.lvl, s.att) : null,
+    cctv: lv.cctv >= 0 ? G.cctvFor(seed, s.lvl, s.att) : null,
   };
   if (level.att !== s.att) attemptProps(s.att);
   if (full || s.att !== simAtt || s.log.length < simLen) {
@@ -1073,7 +1076,8 @@ const playing = () =>
 function advanceTicks() {
   const s = src();
   if (!amWriter() || blind() || !live() || !s.t0 || window.__freeze) return;
-  const tk = Math.floor((Date.now() - s.t0) / TICK_MS);
+  // попытка начинается не с такта 0, а со своего (sim.ph): охрана каждый раз в другой фазе
+  const tk = sim.ph + Math.floor((Date.now() - s.t0) / TICK_MS);
   if (tk > sim.t) pushEv("T" + tk.toString(36));
 }
 // вор отстал от часов больше чем на 3 такта, а паузы у него не было (вышел из комнаты и вернулся, вкладка упала —
@@ -1083,7 +1087,7 @@ function advanceTicks() {
 function catchUp() {
   const s = src();
   if (!amWriter() || blind() || !live() || !s.t0 || window.__freeze) return;
-  const lag = Math.floor((Date.now() - s.t0) / TICK_MS) - sim.t;
+  const lag = sim.ph + Math.floor((Date.now() - s.t0) / TICK_MS) - sim.t;
   if (lag > 3) {
     s.t0 += (lag - 1) * TICK_MS;
     saveSrc();
@@ -1509,7 +1513,9 @@ function botSays(c) {
     around = [c - Wd, c + 1, c + Wd, c - 1],
     // ориентир висит с одной стороны стены — только те, что смотрят в эту комнату (от стены i к комнате — направление i + 2)
     lm = around
-      .filter((n, i) => lv.deco[n] != null && W.landmarkSide(lv, n) === (i + 2) % 4)
+      .filter(
+        (n, i) => lv.deco[n] != null && W.landmarkSide(lv, n) === (i + 2) % 4,
+      )
       .map((n) => `${G.LM[lv.deco[n]][0]} ${G.LM[lv.deco[n]][1]}`),
     doors = around.filter((n) => lv.g[n]).length,
     laser = around.some((n) => lv.lasers.some((l) => l.i === n));
@@ -1808,8 +1814,8 @@ const NEWS = {
   },
   5: {
     t: "Цветной замок, двое охранников",
-    r: "Замок на двери другой — описывай всё, что на нём горит. Охранников двое.",
-    n: "Замок на двери другой — лист «Дверь». У сейфа появилась лампа: перечитай лист «Сейф». Охранников двое.",
+    r: "Замок на двери другой — описывай всё, что на нём горит. Над панелью сейфа лампа — назови штурману её цвет. Охранников двое.",
+    n: "Замок на двери другой — лист «Дверь». У сейфа появилась лампа: что значит её цвет — в листе «Сейф», и на каждой попытке это своё. Охранников двое.",
   },
   6: {
     t: "Стрелочный замок, батарейки",
@@ -1818,19 +1824,28 @@ const NEWS = {
   },
   7: {
     t: "Кофейное пятно",
-    r: "Штурман пролил кофе на схему: часть здания ему не видна. Там описывай всё сам.",
-    n: "Ты пролил кофе ☕: под пятном схемы не видно — спрашивай вора. Охраны и лазеров под пятном нет.",
+    r: "Штурман пролил кофе на схему: часть здания ему не видна. Там описывай всё сам. И замок на двери теперь на каждой попытке свой — цифры, цвета или стрелки.",
+    n: "Ты пролил кофе ☕: под пятном схемы не видно — спрашивай вора. Охраны и лазеров под пятном нет. Замок на двери теперь на каждой попытке свой — лист «Дверь».",
   },
   8: {
     t: "Лазерный барьер",
     r: "Проход перекрыт лазерным барьером. Его можно отключить — штурман знает как. Батарейки слабее: фонарик светит тусклее и ближе.",
-    n: "Лазерный барьер: сквозь него не пройти. Как отключить — лист «Щиток».",
+    n: "Лазерный барьер: сквозь него не пройти. Как отключить — лист «Щиток». Правила щитка на каждой попытке новые.",
   },
-  9: same("Третий охранник", "Охранников теперь трое."),
+  9: {
+    t: "Третий охранник",
+    r: "Охранников теперь трое. Лампа сейфа бывает трёх цветов.",
+    n: "Охранников теперь трое. У лампы сейфа три цвета — лист «Сейф».",
+  },
   10: {
     t: "Взлом камер",
     r: "Здание больше, а пеленга нет: штурман не найдёт тебя на схеме. Одна камера смотрит в проход всегда. В здании есть чем отключить камеры — найди, штурман подскажет.",
-    n: "Здание больше, пеленга нет. Одна камера смотрит в проход всегда — выключить её можно только взломом: лист «Камеры», ноутбук — клавиша 3.",
+    n: "Здание больше, пеленга нет. Одна камера смотрит в проход всегда — выключить её можно только взломом: лист «Камеры», ноутбук — клавиша 3. Правила моделей на каждой попытке свои.",
+  },
+  11: {
+    t: "Серии щитков",
+    r: "Номер щитка читай штурману целиком: буква после «Щ» важна. В сейфе символы путаются сильнее — описывай каждый значок.",
+    n: "Щитки теперь двух серий: буква после «Щ» в номере (его видит только вор) — смотри таблицы своей серии. В листе «Сейф» почти в каждом столбике по 3 символа вора — сверяй все четыре.",
   },
   12: {
     t: "Охрана в тени",
@@ -1840,9 +1855,13 @@ const NEWS = {
   14: {
     t: "Самое большое здание",
     r: "Самое большое здание: четыре охранника и три камеры.",
-    n: "Самое большое здание: четыре охранника и три камеры. Щиток больше не прощает ошибок.",
+    n: "Самое большое здание: четыре охранника и три камеры. Щиток больше не прощает ошибок. У лампы сейфа четыре цвета.",
   },
-  16: same("Таймер жёстче", "Таймер ещё жёстче. Удачи."),
+  16: {
+    t: "Таймер жёстче",
+    r: "Таймер ещё жёстче. Удачи.",
+    n: "Таймер ещё жёстче, серий щитков уже три. Удачи.",
+  },
   17: same("Ещё меньше времени", "Ещё меньше времени на каждый шаг."),
   20: {
     t: "Высшая лига",
@@ -1859,8 +1878,8 @@ function ui() {
   document.title = `Ограбление 3D · Дело №${s.lvl + 1}`;
   $("#caseNum").textContent = `Дело №${s.lvl + 1}`;
   $("#caseName").textContent = lv.name;
-  let sub = `Такт ${sim.t}`;
-  if (blind()) sub += ` · код дела ${s.code}`;
+  let sub = `Такт ${sim.t - sim.ph}`;
+  if (blind()) sub += ` · код дела ${seedOf(s)}`;
   if (s.att) sub += ` · попытка ${s.att + 1}`;
   if (online) {
     const pid = N.net.room.seats[1 - Math.max(0, N.mySeat())];
@@ -1908,7 +1927,7 @@ function ui() {
       (sim.gem
         ? `<b class="y">💎 у ${esc(partnerName())}.</b> Веди к выходу. `
         : "") +
-      (lv.L > 0 && sim.t < 4 && !sim.gem
+      (lv.L > 0 && sim.t - sim.ph < 4 && !sim.gem
         ? "<b>Где вор начал, ты не знаешь.</b> Пусть опишет, что вокруг. "
         : "") +
       "Клик по планшету — схема крупно, по папке — документы, красная кнопка — пеленг.";
@@ -1985,6 +2004,8 @@ function ui() {
     runner.unlock();
     if (tutKind()) tutFinish(tutKind());
     $("#btnNext").textContent = tutKind() ? tutNextLabel() : "Следующее дело";
+    // после последнего дела — финал: дальше дел нет, только «В меню»
+    $("#btnNext").hidden = !tutKind() && s.lvl + 1 >= CASES;
     // прогресс: онлайн вдвоём и «вором вслепую»; рекорд пары — только онлайн
     // (вслепую время идёт и пока пишешь Claude, с живой игрой не сравнить); тренировка не считается
     // победили до перезагрузки страницы (открыли сразу итоги) — сколько шли, не знаем: время не пишем
@@ -2043,7 +2064,8 @@ function ui() {
     }, 900);
   }
   if (!sim.won) $("#won").hidden = true;
-  const bk = s.code + "|" + s.lvl;
+  // новое здание того же дела — снова брифинг (там строчка «Другое здание»)
+  const bk = seedOf(s) + "|" + s.lvl;
   if (ready && briefedKey !== bk && $("#menu").hidden) {
     briefedKey = bk;
     showBrief();
@@ -2108,7 +2130,7 @@ function showBrief() {
             list([
               `${kb("W A S D")} и мышь — идти, ${kb("Shift")} — красться, ${kb("E")} — взломать, спрятаться${lv.flicker ? `, ${kb("R")} — батарейки` : ""}${lv.note >= 0 ? `, ${kb("4")} — записка` : ""}.`,
               bl &&
-                `<b>Напиши Claude: «дело №${s.lvl + 1}, код ${esc(s.code)}»</b> и что видишь на старте. Время идёт, только когда ты переходишь в новую клетку, ${kb("Пробел")} — ждать.`,
+                `<b>Напиши Claude: «дело №${s.lvl + 1}, код ${esc(seedOf(s))}»</b> и что видишь на старте. Время идёт, только когда ты переходишь в новую клетку, ${kb("Пробел")} — ждать.`,
             ])
           : r === "nav"
             ? head(
@@ -2142,8 +2164,13 @@ function showBrief() {
         : r === "runner" || nw.r === nw.n
           ? nw.r
           : `<i>Вору:</i> ${nw.r}<br><i>Штурману:</i> ${nw.n}`);
-  $("#briefNew").hidden = !n;
-  if (n) $("#briefNew").innerHTML = `<b>Новое в этом деле</b>${n}`;
+  const vb =
+    !tk && s.v
+      ? "<b>Другое здание</b>Дело то же, но планировка новая — прошлое здание можно забыть.<br>"
+      : "";
+  $("#briefNew").hidden = !n && !vb;
+  if (n || vb)
+    $("#briefNew").innerHTML = vb + (n ? `<b>Новое в этом деле</b>${n}` : "");
   $("#briefCall").hidden = mode !== "online";
   $("#btnBriefSwap").hidden = mode !== "online";
   roleSeen = mode === "online" ? r : null;
@@ -2608,7 +2635,7 @@ function renderResult(kind) {
             : fmtTime(info.used) + (lv.limit ? ` из ${fmtTime(limitMs())}` : "")
           : "—",
       ],
-      ["Тактов", String(sim.t)],
+      ["Тактов", String(sim.t - sim.ph)],
       [
         "Ошибки",
         errs.length
@@ -2638,17 +2665,28 @@ function renderResult(kind) {
   q("stats").innerHTML = rows
     .map(([k2, v]) => `<dt>${k2}</dt><dd>${v}</dd>`)
     .join("");
+  const left = FAILS_PER_BUILDING - (s.att + 1 - (s.va | 0));
+  $("#btnRetry").textContent =
+    kind === "fail" && (s.vn || (lv.L > 0 && left <= 0))
+      ? "Ещё раз (другое здание)"
+      : "Ещё раз (коды сменятся)";
   q("note").textContent =
     kind === "fail"
       ? lv.L > 0
-        ? "Здание то же, но вор начнёт с другого места, а коды будут новые."
+        ? s.vn || left <= 0
+          ? "Заказчик нашёл другое здание: дело то же, планировка новая."
+          : `Здание то же, но охрана сменила график, вор начнёт с другого места, коды новые. ${left === 1 ? "Ещё один провал" : `Ещё ${left} провала`} — и здание сменится.`
         : "Попробуйте ещё раз."
-      : "";
+      : s.lvl + 1 >= CASES && !tutKind()
+        ? "Все дела пройдены — это была высшая лига!"
+        : "";
 }
 // старт попытки: таймер (событие g) пишет вор.
 // lock — захват мыши только прямо из клика (после сценки браузер не даст, вор кликнет сам)
 function startAttempt(lock) {
   const s = src();
+  // открыт брифинг (поменялись ролями во время сценки — здание стало другим): таймер — после «Понял, начинаем»
+  if (!$("#brief").hidden) return;
   if (s && amWriter() && !s.log.length && sim && !sim.caught) pushEv("g");
   if (lock && role() !== "nav") canvas.requestPointerLock();
 }
@@ -2688,6 +2726,16 @@ function restartLevel() {
   s.att++;
   s.log = [];
   s.t0 = 0;
+  // 5 провалов в одном здании или смена ролей на итогах (vn) — то же дело в другом здании: заученная карта не поможет
+  if (
+    lv &&
+    !tutKind() &&
+    (s.vn || (lv.L > 0 && s.att - (s.va | 0) >= FAILS_PER_BUILDING))
+  ) {
+    s.v = (s.v | 0) + 1;
+    s.va = s.att;
+    s.vn = 0;
+  }
   saveSrc();
   if (mode === "online") N.send("state", { room: s });
   $("#caught").hidden = true;
@@ -2696,9 +2744,10 @@ function restartLevel() {
 function nextLevel() {
   const s = src();
   if (!s) return;
+  if (s.lvl + 1 >= CASES) return; // после последнего дела — финал, дальше дел нет
   A.sfxAlarmStop();
   if (mode === "solo" && !s.blind) {
-    trainLvl = Math.min(60, s.lvl + 2);
+    trainLvl = Math.min(CASES, s.lvl + 2);
     store.set("trainLvl", trainLvl);
     renderTrain();
   }
@@ -2706,6 +2755,7 @@ function nextLevel() {
   s.att = 0;
   s.log = [];
   s.t0 = 0;
+  s.v = s.va = s.vn = 0; // новое дело — первое здание
   s.best = Math.max(s.best || 0, s.lvl);
   saveSrc();
   if (mode === "online") N.send("state", { room: s });
@@ -2738,9 +2788,10 @@ function newCode() {
   for (const x of b) s += CODE_ABC[x % CODE_ABC.length];
   return s;
 }
-let trainLvl = Math.max(1, Math.min(60, store.get("trainLvl", 1) | 0));
 /* ---------- карта дел, прогресс и рекорды пары (в браузере) ---------- */
-const CASES = 21;
+const CASES = 21; // дел всего: после 21-го — финал, дела №22 нет
+const FAILS_PER_BUILDING = 5; // столько провалов в одном здании, потом — другое здание того же дела
+let trainLvl = Math.max(1, Math.min(CASES, store.get("trainLvl", 1) | 0));
 const CASE_TITLES = {
   1: "Первое дело",
   2: "Лазеры в темноте",
@@ -2789,7 +2840,7 @@ function bestOf(n) {
 }
 // дело пройдено: открыть следующее, записать время пары (онлайн)
 function recordWin(n, ms, pair) {
-  openMax = Math.max(openMax, Math.min(CASES + 39, n + 1));
+  openMax = Math.max(openMax, Math.min(CASES + 1, n + 1));
   store.set("openMax", openMax);
   if (!pair || !(ms > 0)) return;
   const rec = store.get("records", {}),
@@ -2799,7 +2850,7 @@ function recordWin(n, ms, pair) {
   store.set("records", rec);
 }
 function setCase(n) {
-  trainLvl = Math.max(1, Math.min(60, n | 0));
+  trainLvl = Math.max(1, Math.min(CASES, n | 0));
   store.set("trainLvl", trainLvl);
   renderTrain();
 }
@@ -2940,6 +2991,7 @@ function startSolo(bl) {
     solo.att = 0;
     solo.log = [];
     solo.t0 = 0;
+    solo.v = solo.va = solo.vn = 0;
   }
   solo.blind = !!bl;
   store.set(k, solo);
@@ -3430,12 +3482,11 @@ function updateWorld(now, dt, quiet) {
     L0.gem.gem.rotation.y += dt * 0.8;
   }
   if (L0.safe)
+    // цвет лампы попытки (зелёная, красная, синяя, жёлтая); сейф открыт — зелёная
     L0.safe.lamp.material.color.set(
-      sim.gem
+      sim.gem || !cur.safe
         ? 0x39d98a
-        : cur.safe && cur.safe.lamp === "red"
-          ? 0xff3030
-          : 0x39d98a,
+        : (G.LAMPS.find((l) => l[0] === cur.safe.lamp) || G.LAMPS[0])[2],
     );
   if (L0.door) {
     const want = sim.open ? -1.75 : 0;
@@ -3572,7 +3623,7 @@ function rebuildPartial() {
   // посреди попытки не трогаем: сбросились бы набранный код и провода щитка, а у новой модели свой упор в растре
   // попытка уже началась (есть t0), даже если первый такт ещё не прошёл: после зависания такты догнали бы разом
   const s = src();
-  if (sim && (sim.t > 0 || (s && s.t0)) && !sim.caught && !sim.won) return;
+  if (sim && (sim.t > sim.ph || (s && s.t0)) && !sim.caught && !sim.won) return;
   if (!W.lookReady(level.theme) || !P.themePropsReady(level.theme)) return;
   const att = level.att;
   buildLevel(lv);
@@ -4237,7 +4288,7 @@ function handleCode(rid, val) {
     return;
   if (s.log.some((x) => x.slice(1) === rid && (x[0] === "o" || x[0] === "x")))
     return;
-  pushEv((val === G.codeFor(s.code, s.lvl, s.att) ? "o" : "x") + rid);
+  pushEv((val === G.codeFor(seedOf(s), s.lvl, s.att) ? "o" : "x") + rid);
 }
 const rid5 = () =>
   Math.random()
@@ -4513,20 +4564,43 @@ function docHtml(id, want) {
       <p>Какая схема — написано на записке 📝 у вора. <span class="warn">У вора кнопки «вперёд / вправо / назад / влево» от его лица!</span> У панели он стоит лицом к двери хранилища: «вперёд» — в сторону двери на плане. Переведи. Ошибка — −10 с.</p>${st}`;
   }
   if (id === "safe") {
-    const sf = cur.safe;
-    return `<h3>🔐 Сейф</h3><p>У вора <b>6 символов</b>, два из них — обманки. Найди столбик, где есть <b>4</b> из них, и скажи порядок <b>сверху вниз</b>${L >= 5 ? ' — <span class="warn">а если у вора лампа КРАСНАЯ, то снизу вверх</span>' : ""}. Кнопки у вора пронумерованы 1–6. Значки похожи друг на друга — уточняй мелочи: куда загнут крючок, есть ли точка, черта, кружок. Ошибка −15 с, ${sf.maxStrikes} ошибки — тревога.</p>
+    const sf = cur.safe,
+      hex = (c) => "#" + G.LAMPS[c][2].toString(16).padStart(6, "0");
+    // порядок: одна лампа — сверху вниз; несколько — у каждого цвета своё правило, своё на каждой попытке
+    const order =
+      sf.lamps.length < 2
+        ? `<p>Скажи вору порядок <b>сверху вниз</b>.</p>`
+        : `<p>Порядок — <b>по цвету лампы</b> над панелью сейфа: цвет видит только вор, спроси. <span class="warn">Что значит цвет — на каждой попытке своё.</span> Считай только 4 символа вора: «первый» — самый верхний из них в столбике.</p>
+      <div class="rule"><ul>${sf.lamps.map(([c, ru]) => `<li><b style="color:${hex(c)}">●</b> <b>${G.LAMPS[c][1]}</b> — ${G.SAFE_ORDERS[ru][1]}</li>`).join("")}</ul></div>`;
+    return `<h3>🔐 Сейф</h3><p>У вора <b>6 символов</b>, два из них — обманки. Найди столбик, где есть <b>4</b> из них${L >= 5 ? ' <span class="warn">(в других столбиках бывает по 3 — сверь каждый символ)</span>' : ""}.</p>${order}<p>Кнопки у вора пронумерованы 1–6. Значки похожи друг на друга — уточняй мелочи: куда загнут крючок, есть ли точка, черта, кружок. Ошибка −15 с, ${sf.maxStrikes} ошибки — тревога.</p>
       <div class="mcols glyph">${sf.cols.map((col, c) => `<div class="mcol"><em>${c + 1}</em>${col.map((g) => `<i>${glyphSVG(g)}</i>`).join("")}</div>`).join("")}</div>
       ${want.safe ? `<div class="state">Вор у сейфа! Нажато ${sim.sp} из 4, ошибок ${sim.strikes}.</div>` : ""}`;
   }
   if (id === "panel") {
-    const pn = cur.panel;
-    return `<h3>⚡ Щиток лазерного барьера</h3><p>Номер щитка написан <b>на самом щитке</b> — спроси у вора. Важна его <b>последняя цифра</b>.</p>
+    const pn = cur.panel,
+      ns = pn.series.length;
+    // правила из тех же данных, по которым щиток проверяет провод (G.wireRuleText); серий 1–3, своя у каждой попытки
+    const tables = pn.series
+      .map(
+        (tabs, k) =>
+          (ns > 1 ? `<h4 class="series">Серия ${G.SERIES[k]}</h4>` : "") +
+          [3, 4, 5, 6]
+            .map(
+              (m) =>
+                `<div class="rule"><b>${m} ${m < 5 ? "провода" : "проводов"}</b><ol>${G.wireRuleText(
+                  tabs[m],
+                )
+                  .map((t) => `<li>${t}</li>`)
+                  .join("")}</ol></div>`,
+            )
+            .join(""),
+      )
+      .join("");
+    return `<h3>⚡ Щиток лазерного барьера</h3><p>Номер щитка написан <b>на самом щитке</b> — спроси у вора. Важна его <b>последняя цифра</b>${ns > 1 ? `, а буква после «Щ» — это <b>серия</b>: правила бери только из таблиц своей серии (ЩБ-473 — серия Б)` : ""}.</p>
       <p>Вор опишет провода <b>сверху вниз</b>. Возьми правила для их количества и иди по пунктам сверху: первый подходящий — ответ. Провода нумеруются сверху: 1, 2, 3…</p>
+      <p class="warn">Правила на каждой попытке новые — читай их заново, по памяти не режь.</p>
       ${pn.rounds > 1 ? `<p class="warn">Этот щиток в ${pn.rounds} этапа: после верного провода он исчезает, а оставшиеся провода надо описать заново и снова пройти по правилам — уже для нового количества.</p>` : ""}
-      <div class="rule"><b>3 провода</b><ol><li>Если два соседних провода одного цвета — режь третий.</li><li>Иначе, если первый провод синий — режь второй.</li><li>Иначе режь первый.</li></ol></div>
-      <div class="rule"><b>4 провода</b><ol><li>Если жёлтых нет — режь последний.</li><li>Иначе, если белый ровно один и последняя цифра номера щитка чётная — режь первый.</li><li>Иначе, если красных больше, чем синих — режь последний красный.</li><li>Иначе режь третий.</li></ol></div>
-      <div class="rule"><b>5 проводов</b><ol><li>Если первый и последний провод одного цвета — режь третий.</li><li>Иначе, если чёрных больше одного — режь первый чёрный.</li><li>Иначе, если последняя цифра номера щитка нечётная — режь последний.</li><li>Иначе режь второй.</li></ol></div>
-      <div class="rule"><b>6 проводов</b><ol><li>Если белых нет — режь пятый.</li><li>Иначе, если синих ровно два — режь последний синий.</li><li>Иначе, если последняя цифра чётная — режь первый.</li><li>Иначе режь четвёртый.</li></ol></div>
+      ${tables}
       <p class="warn">Ошибка −20 с. ${pn.maxStrikes === 1 ? "Первая же ошибка" : "Вторая ошибка"} — тревога.</p>${want.panel ? `<div class="state">Вор у щитка!${pn.rounds > 1 ? ` Этап ${(sim.pcut | 0) + 1} из ${pn.rounds}.` : ""}</div>` : ""}`;
   }
   if (id === "cctv") {
@@ -4536,13 +4610,8 @@ function docHtml(id, want) {
         ? `Вор подключился — набирай пароль на ноутбуке.${sim.hstrikes ? ` Ошибок: ${sim.hstrikes} из 2.` : ""}`
         : "Ноутбук ждёт, пока вор воткнёт шнур в щиток 📟.";
     return `<h3>📟 Щиток видеонаблюдения</h3><p>Одна камера смотрит в проход <b>всегда</b> (на плане её обзор не гаснет). Выключить её можно только взломом: вор находит щиток 📟 и втыкает шнур, а ты на ноутбуке вводишь пароль. Тогда <b>все камеры</b> выключатся до конца попытки, а на мониторах появится видео из здания.</p>
-      <p>На щитке наклейка: <b>модель</b> и <b>серийный номер</b> из 6 цифр — спроси у вора. Пароль — 4 цифры, по правилу модели:</p>
-      <div class="rule"><ol>
-        <li><b>VX-480</b> — последние 4 цифры серийного номера задом наперёд.</li>
-        <li><b>HK-21</b> — первые 4 цифры, к каждой прибавь 1 (9 становится 0).</li>
-        <li><b>DS-7200</b> — 1-я, 3-я, 5-я и последняя цифры.</li>
-        <li><b>ZT-9</b> — сумма всех шести цифр (двумя цифрами, например 07) и две последние цифры.</li>
-      </ol></div>
+      <p>На щитке наклейка: <b>модель</b> и <b>серийный номер</b> из 6 цифр — спроси у вора. Пароль — 4 цифры, по правилу модели. <span class="warn">Какое правило у какой модели — на каждой попытке своё.</span></p>
+      <div class="rule"><ul>${G.CCTV_MODELS.map((m, i) => `<li><b>${m}</b> — ${G.cctvRuleText(cur.cctv.map[i])}.</li>`).join("")}</ul></div>
       <p><b>Пароль набирай на ноутбуке</b> справа на столе: клик по нему или клавиша <b>3</b>, цифры — с клавиатуры, <b>Enter</b> — войти, Esc — отъехать.</p>
       <p class="warn">Неверный пароль −15 с, вторая ошибка — тревога.</p>
       <p><b>${st}</b></p>${want.cctv ? '<div class="state">Вор у щитка видеонаблюдения!</div>' : ""}`;
@@ -4647,6 +4716,8 @@ N.initNet(
     myPz,
     roles: () => {
       if (lv && !$("#brief").hidden) showBrief();
+      // поменялись на итогах — следующая попытка в другом здании: обновить подпись и кнопку
+      if (lv && sim && !$("#caught").hidden) renderResult("fail");
       if (lv && sim) ui();
       // сообщение — только когда роль правда сменилась
       const r = N.net.room && N.mySeat() >= 0 ? role() : null;

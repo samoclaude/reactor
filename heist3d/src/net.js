@@ -62,9 +62,13 @@ export function sanitize(s) {
     seats: fit(s.seats, x => String(x).slice(0, 24)), names: fit(s.names, x => String(x).slice(0, 12)),
     lvl: Math.max(0, Math.min(999, s.lvl | 0)), att: Math.max(0, s.att | 0), best: Math.max(0, s.best | 0), t0: +s.t0 || 0,
     thief: (s.thief | 0) ? 1 : 0, rv: Math.max(0, s.rv | 0), go: s.go ? 1 : 0,
+    v: Math.max(0, s.v | 0), va: Math.max(0, s.va | 0), vn: s.vn ? 1 : 0,
     log: (Array.isArray(s.log) ? s.log : []).map(String).filter(x => EV_RE.test(x)).slice(0, 8000)
   };
 }
+// здание дела (14.11): v — номер здания (0 — первое, дальше «код~v»), va — с какой попытки оно, vn — сменить здание
+// на следующей попытке (поменялись ролями на итогах). Внутри дела номер только растёт — берём больший
+function adoptV(r, s) { if (cmpKey([s.v | 0, s.vn | 0], [r.v | 0, r.vn | 0]) <= 0) return false; r.v = s.v | 0; r.va = s.va | 0; r.vn = s.vn ? 1 : 0; return true; }
 export function saveRoom() { if (net.room) store.set('room:' + net.code, net.room); }
 function getClient() {
   if (sb) return sb;
@@ -122,7 +126,7 @@ export async function joinRoom(code, room) {
   if (net.room) { saveRoom(); H.sync(true); }
   showRoomPanel(); connect();
 }
-export function createRoom(lvl) { joinRoom(newCode(), { code: '', host: null, seats: [null, null], names: [null, null], lvl: Math.max(0, lvl | 0), att: 0, best: 0, t0: 0, log: [], thief: 0, rv: 0, go: 0 }); }
+export function createRoom(lvl) { joinRoom(newCode(), { code: '', host: null, seats: [null, null], names: [null, null], lvl: Math.max(0, lvl | 0), att: 0, best: 0, t0: 0, log: [], thief: 0, rv: 0, go: 0, v: 0, va: 0, vn: 0 }); }
 // поменяться ролями: новая версия ролей уходит напарнику, у кого версия старше — того и правда
 export function startGame() {
   const r = net.room; if (!r || !bothIn(r) || r.go) return;
@@ -132,8 +136,13 @@ export function startGame() {
 }
 export function setThief(seat) {
   const r = net.room; if (!r) return;
-  r.thief = seat ? 1 : 0; r.rv = (r.rv | 0) + 1; saveRoom();
-  send('roles', { thief: r.thief, rv: r.rv, go: r.go });
+  r.thief = seat ? 1 : 0; r.rv = (r.rv | 0) + 1;
+  // поменялись ролями, когда в этом здании уже играли: новый вор видел карту штурманом — то же дело, другое здание.
+  // До начала попытки — сразу, на итогах (лог уже есть) — со следующей попытки
+  if (r.go && r.log.length) r.vn = 1;
+  else if (r.att > (r.va | 0)) { r.v = (r.v | 0) + 1; r.va = r.att; r.vn = 0; }
+  saveRoom();
+  send('roles', { thief: r.thief, rv: r.rv, go: r.go, lvl: r.lvl, v: r.v | 0, va: r.va | 0, vn: r.vn | 0 });
   H.sync(); if (H.roles) H.roles(); refreshOnline();
 }
 const NET_ERR = 'Не получается подключиться к серверу. Проверь интернет. В превью внутри Claude онлайн не работает, только на опубликованном сайте.';
@@ -217,7 +226,9 @@ function onMsg(m) {
     case 'pz': if (H.pz) H.pz(m.from, m.on | 0, +m.t0 || 0, m.lvl | 0, m.att | 0); break;
     case 'roles': {
       if (!r || cmpKey(rolesKey(m), rolesKey(r)) <= 0) break;
-      r.thief = (m.thief | 0) ? 1 : 0; r.rv = m.rv | 0; r.go = m.go ? 1 : 0; saveRoom();
+      r.thief = (m.thief | 0) ? 1 : 0; r.rv = m.rv | 0; r.go = m.go ? 1 : 0;
+      if ((m.lvl | 0) === r.lvl) adoptV(r, m);
+      saveRoom();
       H.sync(); if (H.roles) H.roles(); refreshOnline();
       break;
     }
@@ -247,9 +258,11 @@ function adoptState(s0) {
   s.seats.forEach((x, i) => { if (x && !r.seats[i]) { r.seats[i] = x; ch = true; } });
   s.names.forEach((x, i) => { if (x && !r.names[i]) { r.names[i] = x; ch = true; } });
   if (cmpKey(rolesKey(s), rolesKey(r)) > 0) { r.thief = s.thief; r.rv = s.rv; r.go = s.go; ch = true; if (H.roles) setTimeout(H.roles); }
+  if (s.lvl === r.lvl && adoptV(r, s)) ch = true;
   const c = cmpKey([s.lvl, s.att, s.log.length], [r.lvl, r.att, r.log.length]);
   if (c > 0) {
     const sameAtt = s.lvl === r.lvl && s.att === r.att && r.log.every((x, i) => s.log[i] === x);
+    if (s.lvl !== r.lvl) { r.v = s.v; r.va = s.va; r.vn = s.vn; }   // другое дело — его здание как есть
     r.lvl = s.lvl; r.att = s.att; r.log = s.log; r.t0 = s.t0 || (sameAtt ? r.t0 : 0); r.best = Math.max(r.best || 0, s.best || 0);
     saveRoom(); H.sync(!sameAtt);
     if (!sameAtt) H.hideOverlays(true);

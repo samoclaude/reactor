@@ -17,32 +17,46 @@ function hashStr(s) { let h = 2166136261 | 0; for (let i = 0; i < s.length; i++)
 function RNG(s) { let h = hashStr(s); return () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), h | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const isRotate = L => true;
 const GLYPHS = ['Ѯ', 'Ѧ', 'ƛ', 'Ѭ', 'Ѫ', 'Ҩ', 'Ѿ', 'Ҋ', 'Ѣ', 'Ӭ', 'Ҿ', 'Ѩ', 'Ҕ', 'Ӄ', 'Ҁ', 'Ҵ', 'Ӡ', 'Ѻ', 'ξ', 'Ԅ', 'Ԉ', 'Ԏ', 'Ҹ', 'Ӿ'];
+// лампа над панелью сейфа: цвет видит вор, что он значит — в папке штурмана. 14.11: цветов 1–4 (с дела №6 — 2, с №10 — 3,
+// с №15 — 4), и правило у каждого цвета — своё на каждой попытке. Порядок — 4 символа вора по их месту в столбике (0 — самый верхний)
+const LAMPS = [['green', 'зелёная', 0x39d98a], ['red', 'красная', 0xff3030], ['blue', 'синяя', 0x3d7bff], ['yellow', 'жёлтая', 0xffd23f]];
+const SAFE_ORDERS = [
+  [[0, 1, 2, 3], 'сверху вниз'],
+  [[3, 2, 1, 0], 'снизу вверх'],
+  [[1, 2, 3, 0], 'сверху вниз, но начни со второго, а самый верхний — последним'],
+  [[2, 1, 0, 3], 'снизу вверх, но начни со второго снизу, а самый нижний — последним'],
+  [[2, 3, 0, 1], 'сначала два нижних, потом два верхних (каждую пару — сверху вниз)'],
+  [[0, 2, 1, 3], 'через один: первый, третий, второй, четвёртый (считая сверху)'],
+];
+// 14.11: в «похожих» столбиках по 3 символа вора (с дела №6 — в двух, с №12 — во всех остальных), в прочих — 0–2;
+// столбик, где их 4, — всегда один
 function safeFor(seed, L, att) {
-  const r = RNG(seed + '$' + L + '$' + att);
-  const lamp = L >= 5 && r() < 0.5 ? 'red' : 'green', maxStrikes = L >= 5 ? 2 : 3;
-  for (let tr = 0; tr < 120; tr++) {
-    const cols = [];
-    for (let c = 0; c < 5; c++) { const pool = GLYPHS.slice(); const col = []; for (let k = 0; k < 6; k++) col.push(pool.splice(Math.floor(r() * pool.length), 1)[0]); cols.push(col); }
-    const tc = Math.floor(r() * 5), idx = [0, 1, 2, 3, 4, 5]; for (let i = 5; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
-    const pick = idx.slice(0, 4).sort((a, b) => a - b).map(i => cols[tc][i]);
-    const rest = GLYPHS.filter(g => !cols[tc].includes(g)), decoys = [];
-    while (decoys.length < 2) { const g = rest[Math.floor(r() * rest.length)]; if (!decoys.includes(g)) decoys.push(g); }
-    const shown = pick.concat(decoys);
-    if (cols.some((col, c) => c !== tc && shown.filter(g => col.includes(g)).length >= 4)) continue;
-    for (let i = 5; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [shown[i], shown[j]] = [shown[j], shown[i]]; }
-    const seq = lamp === 'red' ? pick.slice().reverse() : pick;
-    return { cols, tc, shown, lamp, maxStrikes, order: seq.map(g => shown.indexOf(g)) };
-  }
-  return null;
+  const r = RNG(seed + '$' + L + '$' + att), maxStrikes = L >= 5 ? 2 : 3;
+  const sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const nl = L < 5 ? 1 : L < 9 ? 2 : L < 14 ? 3 : 4, near = L < 5 ? 0 : L < 11 ? 2 : 4;
+  const rules = nl === 1 ? [0] : sh(nl === 2 ? [0, 1] : [0, 1, 2, 3, 4, 5]).slice(0, nl), li = Math.floor(r() * nl);
+  const tc = Math.floor(r() * 5), target = sh(GLYPHS.slice()).slice(0, 6);
+  const pick = sh([0, 1, 2, 3, 4, 5]).slice(0, 4).sort((a, b) => a - b).map(i => target[i]);
+  const decoys = sh(GLYPHS.filter(g => !target.includes(g))).slice(0, 2), shown = pick.concat(decoys);
+  const other = GLYPHS.filter(g => !shown.includes(g)), nearSet = sh([0, 1, 2, 3, 4].filter(c => c !== tc)).slice(0, near);
+  const cols = [0, 1, 2, 3, 4].map(c => {
+    if (c === tc) return target;
+    const k = nearSet.includes(c) ? 3 : Math.floor(r() * 3);
+    return sh(sh(shown.slice()).slice(0, k).concat(sh(other.slice()).slice(0, 6 - k)));
+  });
+  sh(shown);
+  const seq = SAFE_ORDERS[rules[li]][0].map(i => pick[i]);
+  return { cols, tc, shown, lamp: LAMPS[li][0], lamps: rules.map((ru, i) => [i, ru]), maxStrikes, order: seq.map(g => shown.indexOf(g)) };
 }
 const DCOL = [['🔴', 'красная', '#FF4B4B'], ['🔵', 'синяя', '#4B8BFF'], ['🟢', 'зелёная', '#39D98A'], ['🟡', 'жёлтая', '#FFD23F']];
 const SHAPES = [['★', 'звезда'], ['●', 'круг'], ['▲', 'треугольник']];
 const ARW = ['↑', '→', '↓', '←'], ARWN = ['север', 'восток', 'юг', 'запад'], REL = ['вперёд', 'вправо', 'назад', 'влево'], RELA = ['⬆', '➡', '⬇', '⬅'];
 const WCOL = [['красный', '#FF4B4B'], ['синий', '#3D7BFF'], ['жёлтый', '#FFD23F'], ['белый', '#F4F4F4'], ['чёрный', '#262626']];
-function doorTypeOf(seed, L) { if (L < 5) return 'digits'; if (L === 5) return 'colors'; if (L === 6) return 'arrows'; return ['digits', 'colors', 'arrows'][(hashStr(seed + '#dt' + L) >>> 0) % 3]; }
+// с дела №8 (14.11) тип замка свой у каждой попытки (att), на делах 6 и 7 — свой замок дела, раньше — цифры
+function doorTypeOf(seed, L, att) { if (L < 5) return 'digits'; if (L === 5) return 'colors'; if (L === 6) return 'arrows'; return ['digits', 'colors', 'arrows'][(hashStr(seed + '#dt' + L + (att == null ? '' : '#' + att)) >>> 0) % 3]; }
 // door code: one half of the information is with the thief, the other half in the navigator's documents
 function doorFor(seed, L, att) {
-  const r = RNG(seed + '%' + L + '%' + att), type = doorTypeOf(seed, L);
+  const r = RNG(seed + '%' + L + '%' + att), type = doorTypeOf(seed, L, L >= 7 ? att : null);
   if (type === 'colors') {
     const lamps = [0, 1, 2, 3].map(() => Math.floor(r() * 4)), shape = Math.floor(r() * 3);
     const table = [0, 1, 2].map(() => { const p = [0, 1, 2, 3]; for (let i = 3; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } return p; });
@@ -56,37 +70,114 @@ function doorFor(seed, L, att) {
   const pos = []; while (pos.length < 3) { const k = Math.floor(r() * 6); if (!pos.includes(k)) pos.push(k); }
   return { type: 'digits', serial, pos, code: pos.map(k => serial[k]).join(''), len: 3 };
 }
-// laser barrier panel: the thief sees the wires, the navigator has the rules and the panel number
-function wireRule(w, digit) {
-  const n = w.length, cnt = c => w.filter(x => x === c).length, last = n - 1, even = digit % 2 === 0;
-  const R = 0, B = 1, Y = 2, Wh = 3, K = 4;
-  if (n === 3) { if (w[0] === w[1] || w[1] === w[2]) return 2; if (w[0] === B) return 1; return 0; }
-  if (n === 4) { if (!cnt(Y)) return last; if (cnt(Wh) === 1 && even) return 0; if (cnt(R) > cnt(B)) return w.lastIndexOf(R); return 2; }
-  if (n === 5) { if (w[0] === w[last]) return 2; if (cnt(K) > 1) return w.indexOf(K); if (!even) return last; return 1; }
-  if (!cnt(Wh)) return 4; if (cnt(B) === 2) return w.lastIndexOf(B); if (even) return 0; return 3;
+// laser barrier panel: the thief sees the wires, the navigator has the rules and the panel number.
+// 14.11: правила — свои у каждой попытки. Вид прежний: по числу проводов — пункты сверху вниз, первый подходящий — ответ,
+// но цвета, номера проводов и чётность в пунктах случайные. С дела №12 в папке 2 серии правил, с №17 — 3;
+// какая нужна — буква в номере щитка (ЩБ-473 — серия Б), номер видит только вор
+const WNAME = ['красный', 'синий', 'жёлтый', 'белый', 'чёрный'], WGEN = ['красных', 'синих', 'жёлтых', 'белых', 'чёрных'];
+const ORD = ['первый', 'второй', 'третий', 'четвёртый', 'пятый', 'шестой'], SERIES = ['А', 'Б', 'В'];
+// условие пункта: k — вид, c и c2 — цвета, p — чётность последней цифры номера (0 — не важна, 1 — чётная, 2 — нечётная)
+function wCond(q, w, digit) {
+  const n = w.length, cnt = c => { let m = 0; for (const x of w) if (x === c) m++; return m; };
+  let ok = true;
+  if (q.k === 'none') ok = !cnt(q.c);
+  else if (q.k === 'one') ok = cnt(q.c) === 1;
+  else if (q.k === 'many') ok = cnt(q.c) > 1;
+  else if (q.k === 'first') ok = w[0] === q.c;
+  else if (q.k === 'last') ok = w[n - 1] === q.c;
+  else if (q.k === 'more') ok = cnt(q.c) > cnt(q.c2);
+  else if (q.k === 'pair') ok = w.some((x, i) => i > 0 && x === w[i - 1]);
+  else if (q.k === 'ends') ok = w[0] === w[n - 1];
+  return ok && (!q.p || (digit % 2 === 0) === (q.p === 1));
 }
+// что резать: a.p — номер провода сверху (−1 — последний) или a.f / a.l — первый / последний провод цвета a.c
+const wAct = (a, w) => a.f ? w.indexOf(a.c) : a.l ? w.lastIndexOf(a.c) : a.p < 0 ? w.length + a.p : a.p;
+function wireCut(tab, w, digit) { for (const it of tab) if (!it.q || wCond(it.q, w, digit)) return wAct(it.a, w); return 0; }
+// таблица для n проводов: 2 пункта с условием (на 3 проводах) или 3, и «иначе»
+function genWireTable(r, n) {
+  const pick = a => a[Math.floor(r() * a.length)], col = () => Math.floor(r() * 5), pos = () => { const p = Math.floor(r() * (n + 1)); return { p: p === n ? -1 : p }; };
+  const kinds = n === 3 ? ['none', 'one', 'many', 'first', 'last', 'pair', 'ends'] : ['none', 'one', 'many', 'first', 'last', 'more', 'pair', 'ends', 'par'];
+  const items = [], used = new Set();
+  while (items.length < (n === 3 ? 2 : 3)) {
+    const k = pick(kinds), q = { k };
+    if (!['pair', 'ends', 'par'].includes(k)) q.c = col();
+    if (k === 'more') do q.c2 = col(); while (q.c2 === q.c);
+    if (k === 'par') q.p = 1 + Math.floor(r() * 2); else if (n > 3 && r() < 0.25) q.p = 1 + Math.floor(r() * 2);
+    const key = k + '/' + q.c + '/' + q.c2; if (used.has(key)) continue; used.add(key);
+    // «режь первый синий» — только если синий точно есть
+    const has = ['one', 'many', 'first', 'last', 'more'].includes(k);
+    items.push({ q, a: has && r() < 0.5 ? (r() < 0.5 ? { f: 1, c: q.c } : { l: 1, c: q.c }) : pos() });
+  }
+  items.push({ q: null, a: pos() });
+  return items;
+}
+// годится, если каждый пункт — ответ хотя бы в 5% раскладок, а один провод — не больше чем в 55%
+// (перебор раскладок: на 5 и 6 проводах — каждая 3-я и 7-я, этого хватает и в разы быстрее)
+function wireTableOk(tab, n) {
+  const hit = new Array(tab.length).fill(0), at = new Array(n).fill(0), w = new Array(n);
+  let tot = 0;
+  for (let code = 0, step = n >= 6 ? 7 : n === 5 ? 3 : 1; code < 5 ** n; code += step) {
+    let x = code; for (let i = 0; i < n; i++) { w[i] = x % 5; x = (x / 5) | 0; }
+    for (let digit = 0; digit < 2; digit++) {
+      let j = 0; while (tab[j].q && !wCond(tab[j].q, w, digit)) j++;
+      hit[j]++; at[wAct(tab[j].a, w)]++; tot++;
+    }
+  }
+  return hit.every(h => h >= tot * 0.05) && at.every(a => a <= tot * 0.55);
+}
+// текст пунктов для папки штурмана — из тех же данных, что проверяет логика
+function wireRuleText(tab) {
+  return tab.map((it, i) => {
+    const a = it.a, act = 'режь ' + (a.f ? 'первый ' + WNAME[a.c] : a.l ? 'последний ' + WNAME[a.c] : a.p < 0 ? 'последний' : ORD[a.p]);
+    if (!it.q) return 'Иначе ' + act + '.';
+    const q = it.q, par = q.p ? 'последняя цифра номера щитка ' + (q.p === 1 ? 'чётная' : 'нечётная') : '';
+    const c = q.k === 'none' ? WGEN[q.c] + ' нет' : q.k === 'one' ? WNAME[q.c] + ' провод ровно один' : q.k === 'many' ? WGEN[q.c] + ' больше одного'
+      : q.k === 'first' ? 'первый провод ' + WNAME[q.c] : q.k === 'last' ? 'последний провод ' + WNAME[q.c] : q.k === 'more' ? WGEN[q.c] + ' больше, чем ' + WGEN[q.c2]
+        : q.k === 'pair' ? 'два соседних провода одного цвета' : q.k === 'ends' ? 'первый и последний провод одного цвета' : par;
+    return (i ? 'Иначе, если ' : 'Если ') + c + (q.p && q.k !== 'par' ? ' и ' + par : '') + ' — ' + act + '.';
+  });
+}
+const panelCache = new Map();
 function panelFor(seed, L, att) {
-  const r = RNG(seed + '&' + L + '&' + att);
+  const key = seed + '&' + L + '&' + att;
+  if (panelCache.has(key)) return panelCache.get(key);
+  const r = RNG(key);
   const rounds = L >= 20 ? 3 : L >= 12 ? 2 : 1, n = (rounds === 3 ? 5 : rounds === 2 ? 4 : 3) + Math.floor(r() * (rounds === 3 ? 2 : 3)), wires = Array.from({ length: n }, () => Math.floor(r() * 5));
-  const digit = Math.floor(r() * 10), num = 'ЩТ-' + (10 + Math.floor(r() * 90)) + digit;
+  const ns = L >= 16 ? 3 : L >= 11 ? 2 : 1, si = Math.floor(r() * ns), digit = Math.floor(r() * 10), num = 'Щ' + SERIES[si] + '-' + (10 + Math.floor(r() * 90)) + digit;
+  const series = [];
+  for (let k = 0; k < ns; k++) {
+    const rr = RNG(key + '&s' + k), tabs = {};
+    for (let m = 3; m <= 6; m++) { let t = null; for (let tr = 0; tr < 60 && !t; tr++) { const c = genWireTable(rr, m); if (wireTableOk(c, m)) t = c; } tabs[m] = t || genWireTable(rr, m); }
+    series.push(tabs);
+  }
   const cuts = [], left = [wires.slice()];
-  for (let k = 0; k < rounds; k++) { const w = left[k], c = wireRule(w, digit); cuts.push(c); left.push(w.filter((_, i) => i !== c)); }
-  return { wires, digit, num, cuts, left, cut: cuts[0], rounds, maxStrikes: L >= 14 ? 1 : 2 };
+  for (let k = 0; k < rounds; k++) { const w = left[k], c = wireCut(series[si][w.length], w, digit); cuts.push(c); left.push(w.filter((_, i) => i !== c)); }
+  const out = { wires, digit, num, si, series, cuts, left, cut: cuts[0], rounds, maxStrikes: L >= 14 ? 1 : 2 };
+  if (panelCache.size > 40) panelCache.clear();
+  panelCache.set(key, out);
+  return out;
 }
 // щиток видеонаблюдения: на наклейке модель и серийный номер (6 цифр), пароль (4 цифры) — по правилу модели.
-// Правила у штурмана в папке, наклейка своя у каждой попытки
-const CCTV_MODELS = ['VX-480', 'HK-21', 'DS-7200', 'ZT-9'];
-function cctvPass(m, sn) {
-  const d = sn.split('').map(Number);
-  if (m === 0) return d.slice(2).reverse().join('');                      // последние 4 цифры задом наперёд
-  if (m === 1) return d.slice(0, 4).map(x => (x + 1) % 10).join('');       // первые 4, к каждой +1 (9 → 0)
-  if (m === 2) return '' + d[0] + d[2] + d[4] + d[5];                      // 1-я, 3-я, 5-я и последняя
-  return String(d.reduce((a, b) => a + b, 0)).padStart(2, '0') + d[4] + d[5]; // сумма всех цифр и две последние
-}
+// Правила у штурмана в папке, наклейка своя у каждой попытки. 14.11: моделей 8, и какое правило у какой модели —
+// на каждой попытке своё (map[модель] = номер правила): наизусть не выучить
+const CCTV_MODELS = ['VX-480', 'HK-21', 'DS-7200', 'ZT-9', 'AX-310', 'NV-64', 'QR-5', 'TL-880'];
+const two = x => String(x).padStart(2, '0').split('').map(Number);
+const CCTV_RULES = [
+  [d => [d[5], d[4], d[3], d[2]], 'последние 4 цифры серийного номера задом наперёд'],
+  [d => d.slice(0, 4).map(x => (x + 1) % 10), 'первые 4 цифры, к каждой прибавь 1 (9 становится 0)'],
+  [d => [d[0], d[2], d[4], d[5]], '1-я, 3-я, 5-я и последняя цифры'],
+  [d => [...two(d.reduce((a, b) => a + b, 0)), d[4], d[5]], 'сумма всех шести цифр (двумя цифрами, например 07) и две последние цифры'],
+  [d => [d[3], d[2], d[1], d[0]], 'первые 4 цифры задом наперёд'],
+  [d => d.slice(2).map(x => (x + 9) % 10), 'последние 4 цифры, из каждой вычти 1 (0 становится 9)'],
+  [d => [d[1], d[3], d[5], d[0]], '2-я, 4-я, 6-я и потом 1-я цифры'],
+  [d => [...two(d[0] + d[1] + d[2]), ...two(d[3] + d[4] + d[5])], 'сумма первых трёх цифр и сумма последних трёх (каждая двумя цифрами, например 07)'],
+];
+const cctvRuleText = i => CCTV_RULES[i][1];
 function cctvFor(seed, L, att) {
-  const r = RNG(seed + '#' + L + '#' + att), m = Math.floor(r() * 4);
+  const r = RNG(seed + '#' + L + '#' + att), m = Math.floor(r() * CCTV_MODELS.length);
   let sn = ''; for (let i = 0; i < 6; i++) sn += Math.floor(r() * 10);
-  return { model: CCTV_MODELS[m], m, sn, pass: cctvPass(m, sn), maxStrikes: 2 };
+  const map = CCTV_MODELS.map((_, i) => i); for (let i = map.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [map[i], map[j]] = [map[j], map[i]]; }
+  return { model: CCTV_MODELS[m], m, sn, map, pass: CCTV_RULES[map[m]][0](sn.split('').map(Number)).join(''), maxStrikes: 2 };
 }
 function diff(L) {
   return {
@@ -132,6 +223,13 @@ function bfs(lv, src, blocked, doorOpen) {
   }
   return dist;
 }
+// таймер дела: от длины пути шагами и от того, что надо сделать по дороге (дверь, сейф, щиток, взлом камер)
+function limitFor(lv, n) {
+  const L = lv.L, per = L < 3 ? Math.max(2, 2.6 - L * 0.04) : L < 12 ? 2 : L < 16 ? 1.8 : L < 18 ? 1.65 : 1.55;
+  return diff(L).timer ? Math.round((30 + n * per + (lv.door >= 0 ? (L < 7 && lv.doorType === 'digits' ? 20 : 30) : 0) + (lv.safe ? (L < 8 ? 20 : 35) : 0) + (lv.gate >= 0 ? (L >= 20 ? 75 : L >= 12 ? 55 : 35) : 0) + (lv.cctv >= 0 ? 35 : 0)) / 5) * 5 : 0;
+}
+// самый длинный путь шагами, который ещё берём (дальше дело слишком долгое)
+const capOf = L => L < 10 ? Math.min(160, 48 + L * 12) : L < 14 ? 190 : 230;
 function tryGen(seed, L, tr, easy) {
   const r = RNG(seed + '|' + L + '|' + tr), d = diff(L);
   if (easy) { d.stains = Math.min(d.stains, 1); d.guards = Math.min(d.guards, easy > 1 ? 0 : 1); d.cams = Math.min(d.cams, easy > 1 ? 0 : 1); d.blink = Math.min(d.blink, easy > 1 ? 1 : 2); }
@@ -153,7 +251,7 @@ function tryGen(seed, L, tr, easy) {
     const opts = []; for (let k = 0; k < 4; k++) { const nx = cx + DX[k], ny = cy + DY[k]; if (nx >= 0 && ny >= 0 && nx < cw && ny < ch && !g[id(2 * cx + 1 + DX[k], 2 * cy + 1 + DY[k])]) opts.push(k); }
     if (opts.length) { const k = opts[Math.floor(r() * opts.length)]; g[id(2 * cx + 1 + DX[k], 2 * cy + 1 + DY[k])] = 1; }
   }
-  const lv = { L, seed, W, H, g, deco: {}, S: id(2 * sc[0] + 1, 2 * sc[1] + 1), E: id(W - 2, 1), face0: L === 0 ? 0 : Math.floor(r() * 4), gem: -1, door: -1, note: -1, lasers: [], guards: [], cams: [], rotate: d.rotate, pings: d.pings, stains: [], gate: -1, panel: -1, cctv: -1, hide: d.hide, doorType: doorTypeOf(seed, L), safe: d.safe, flicker: d.flicker, vis: d.vis, vr: d.vr, camr: d.camr, limit: 0, name: PLACES[(L + (hashStr(seed) >>> 0)) % PLACES.length], best: 0 };
+  const lv = { L, seed, W, H, g, deco: {}, S: id(2 * sc[0] + 1, 2 * sc[1] + 1), E: id(W - 2, 1), face0: L === 0 ? 0 : Math.floor(r() * 4), gem: -1, door: -1, note: -1, lasers: [], guards: [], cams: [], rotate: d.rotate, pings: d.pings, stains: [], gate: -1, panel: -1, cctv: -1, hide: d.hide, doorType: doorTypeOf(seed, L), safe: d.safe, flicker: d.flicker, vis: d.vis, vr: d.vr, camr: d.camr, limit: 0, name: PLACES[(L + (hashStr(seed.split('~')[0]) >>> 0)) % PLACES.length], best: 0 };
   const dS = bfs(lv, lv.S, null, true);
   if (L > 0) {
     // exit: a random cell among the far half from the start
@@ -337,10 +435,9 @@ function tryGen(seed, L, tr, easy) {
   // the thief spends many ticks at the safe and at the door keypad: nobody may ever look there
   if (spotsWatched(lv)) return null;
   const sol = solve(lv); if (!sol || !solveRT(lv)) return null;
-  if (!easy && sol.length > (L < 10 ? Math.min(160, 48 + L * 12) : L < 14 ? 190 : 230)) return null;
+  if (!easy && sol.length > capOf(L)) return null;
   lv.best = sol.length; lv.sol = sol;
-  const per = L < 3 ? Math.max(2, 2.6 - L * 0.04) : L < 12 ? 2 : L < 16 ? 1.8 : L < 18 ? 1.65 : 1.55;
-  const limitOf = n => d.timer ? Math.round((30 + n * per + (lv.door >= 0 ? (lv.doorType === 'digits' ? 20 : 30) : 0) + (lv.safe ? (L < 8 ? 20 : 35) : 0) + (lv.gate >= 0 ? (L >= 20 ? 75 : L >= 12 ? 55 : 35) : 0) + (lv.cctv >= 0 ? 35 : 0)) / 5) * 5 : 0;
+  const limitOf = n => limitFor(lv, n);
   lv.limit = limitOf(sol.length);
   lv.starts = [{ s: lv.S, f: lv.face0 || 0, best: sol.length, limit: lv.limit }];
   if (L > 0) {
@@ -351,8 +448,9 @@ function tryGen(seed, L, tr, easy) {
     const dG = bfs(lv, lv.gem, null, true), cand = [];
     for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) { const t = id(2 * cx + 1, 2 * cy + 1); if (!danger.has(t) && dG[t] >= 4) cand.push(t); }
     shuffle(cand);
-    const cap = L < 10 ? Math.min(160, 48 + L * 12) : L < 14 ? 190 : 230;
-    for (let i = 0; i < cand.length && lv.starts.length < 4 && i < 30; i++) {
+    const cap = capOf(L);
+    // до 8 мест старта (14.11, было 4): по кругу из 4 вор к пятой попытке знал их все
+    for (let i = 0; i < cand.length && lv.starts.length < 8 && i < 40; i++) {
       const c = cand[i], f = Math.floor(r() * 4), x = c % W, y = (c / W) | 0;
       if (L >= 3 && Object.keys(lv.deco).some(k => Math.max(Math.abs(k % W - x), Math.abs(((k / W) | 0) - y)) <= 1)) continue;
       const s2 = solve(lv, { pos: c, face: f, t: 0, gem: false, note: lv.note < 0, open: lv.door < 0, gateOff: lv.gate < 0 });
@@ -653,8 +751,35 @@ function noisyCells(lv, P) {
    k<i>   кнопка сейфа, c<i> провод щитка, o/x<rid> верный/неверный код двери, z время вышло
    j      вор подключился к щитку видеонаблюдения; v / y — штурман ввёл верный / неверный пароль (камеры выкл / ошибка) */
 export const EV_RE = /^(g|z|w|n|h|u|j|v|y|T[0-9a-z]{1,5}|[mMr][0-9a-z]{1,4}|k[0-5]|c[0-5]|[ox][a-z0-9]{3,8})$/;
-export function startOf(lv, att) { const st = lv.starts || [{ s: lv.S, f: lv.face0 || 0, best: lv.best, limit: lv.limit }]; return st[(att | 0) % st.length]; }
-export function newSim(lv, att) { const st = startOf(lv, att); return { pos: st.s, face: st.f, t: 0, gem: false, note: lv.note < 0, open: lv.door < 0, gateOff: !(lv.gate >= 0), pstrikes: 0, pcut: 0, plugged: false, camOff: false, hstrikes: 0, caught: '', won: false, trail: [st.s], wrong: 0, steps: 0, sp: 0, strikes: 0 }; }
+// старт попытки (14.11): место — из lv.starts вразнобой (одно место два раза подряд не выпадает), а такт начала t —
+// свой у каждой попытки: охрана, камеры и мигающие лазеры каждый раз в другой фазе, заученное «когда идти» не работает.
+// Такт берём, только если с ним дело решается обоими решателями; не нашли — такт 0 (с ним этот старт проверен при генерации).
+// Первая попытка — как раньше: старт S, такт 0. Всё из кода, дела и номера попытки — у вора и штурмана одинаково
+function startPlace(lv, att) {
+  const n = lv.starts.length;
+  if (n < 3) return att % n;
+  const perm = b => { const r = RNG(lv.seed + '@' + lv.L + '@' + b), a = []; for (let i = 0; i < n; i++) a.push(i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const b = Math.floor((att - 1) / n), a = perm(b), prev = b ? perm(b - 1)[n - 1] : 0;
+  if (a[0] === prev) [a[0], a[1]] = [a[1], a[0]];
+  return a[(att - 1) % n];
+}
+export function startOf(lv, att) {
+  att = att | 0;
+  const st = lv.starts || [{ s: lv.S, f: lv.face0 || 0, best: lv.best, limit: lv.limit }];
+  if (!att || lv.L === 0) return Object.assign({ t: 0 }, st[0]);
+  if (!lv._att) Object.defineProperty(lv, '_att', { value: new Map() });
+  if (lv._att.has(att)) return lv._att.get(att);
+  const base = st[startPlace(lv, att)], P = period(lv), r = RNG(lv.seed + '@t' + lv.L + '@' + att);
+  const from = t => ({ pos: base.s, t, gem: false, note: lv.note < 0, open: lv.door < 0, gateOff: lv.gate < 0 });
+  let out = Object.assign({ t: 0 }, base);
+  for (let k = 0; k < 12; k++) {
+    const t = 1 + Math.floor(r() * (P - 1)), p = solve(lv, from(t));
+    if (p && p.length <= capOf(lv.L) && solveRT(lv, from(t))) { out = { s: base.s, f: base.f, t, best: p.length, limit: limitFor(lv, p.length) }; break; }
+  }
+  lv._att.set(att, out);
+  return out;
+}
+export function newSim(lv, att) { const st = startOf(lv, att); return { pos: st.s, face: st.f, t: st.t, ph: st.t, gem: false, note: lv.note < 0, open: lv.door < 0, gateOff: !(lv.gate >= 0), pstrikes: 0, pcut: 0, plugged: false, camOff: false, hstrikes: 0, caught: '', won: false, trail: [st.s], wrong: 0, steps: 0, sp: 0, strikes: 0 }; }
 export function cloneSim(s) { return Object.assign({}, s, { trail: s.trail.slice() }); }
 export const adjCell = (lv, a, b) => Math.abs(a % lv.W - b % lv.W) + Math.abs(((a / lv.W) | 0) - ((b / lv.W) | 0)) === 1;
 // cur = { safe, panel } — данные сейфа и щитка текущей попытки
@@ -707,4 +832,4 @@ export function applyEv(lv, s, e, cur) {
 }
 export function simulate(lv, log, att, cur) { const s = newSim(lv, att); for (const e of log) applyEv(lv, s, e, cur); return s; }
 
-export { gPeriod, DX, DY, VR, CAM_R, PLACES, GLYPHS, DCOL, SHAPES, ARW, ARWN, REL, RELA, WCOL, hashStr, RNG, safeFor, doorFor, doorTypeOf, panelFor, cctvFor, CCTV_MODELS, diff, getLevel, bfs, guardAt, dirOf, camState, camCells, laserOn, stepT, ray, seenBy, whoCaught, caughtCheck, codeFor, watchedCells };
+export { gPeriod, period, LAMPS, SAFE_ORDERS, SERIES, wireRuleText, wireCut, cctvRuleText, DX, DY, VR, CAM_R, PLACES, GLYPHS, DCOL, SHAPES, ARW, ARWN, REL, RELA, WCOL, hashStr, RNG, safeFor, doorFor, doorTypeOf, panelFor, cctvFor, CCTV_MODELS, diff, getLevel, bfs, guardAt, dirOf, camState, camCells, laserOn, stepT, ray, seenBy, whoCaught, caughtCheck, codeFor, watchedCells };
