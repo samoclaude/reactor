@@ -208,8 +208,40 @@ function getLevel(seed, L) {
   const k = seed + '|' + L;
   // до 1500 строгих попыток: на деле №10 попытка удаётся с вероятностью ~0,9%, в 200 не укладывался каждый шестой код (1 охранник вместо 3),
   // на №9 — каждый двадцатый; в 1500 — ~1 код из миллиона (замер на 4000 кодов и расчёт); упрощённые — как раньше, с tr 200
-  if (!levelCache.has(k)) { let lv = null; for (let tr = 0; tr < 1500 && !lv; tr++) lv = tryGen(seed, L, tr, 0); for (let tr = 200; tr < 230 && !lv; tr++) lv = tryGen(seed, L, tr, tr >= 218 ? 2 : 1); if (lv) addHides(lv); levelCache.set(k, lv); }
+  if (!levelCache.has(k)) { let lv = null; for (let tr = 0; tr < 1500 && !lv; tr++) lv = tryGen(seed, L, tr, 0); for (let tr = 200; tr < 230 && !lv; tr++) lv = tryGen(seed, L, tr, tr >= 218 ? 2 : 1); if (lv) { addHides(lv); lv.home = lv.S; lv.lmStarts = lv.starts.map(q => q.s).concat(lv.S); } levelCache.set(k, lv); }
   return levelCache.get(k);
+}
+// попытка дела (фаза 4, 15.11): то же здание и те же задачи, но охрана, камеры, лазеры, записка, щитки и укрытия — свои у каждой попытки.
+// Место старта — из всех подходящих комнат здания вразнобой (startCells, placeOf), расстановка строится вокруг него по правилам генератора.
+// Попытка 0 и дело №1 — исходная расстановка; не вышла за 40 проб — тоже она (старт тогда из мест фазы 1). Всё из кода, дела и номера попытки — у вора и штурмана одинаково
+const attCache = new Map();
+// места старта попыток: все комнаты здания не ближе 4 шагов к сейфу, по эту сторону барьера, не у ориентиров (дела 4+, как у мест фазы 1)
+function startCells(base) {
+  if (base._sc) return base._sc;
+  const { W, H, g, L } = base, dG = bfs(base, base.gem, null, true), dh = bfs(base, base.home, base.gate >= 0 ? new Set([base.gate]) : null, true), out = [];
+  for (let y = 1; y < H; y += 2) for (let x = 1; x < W; x += 2) {
+    const c = y * W + x;
+    if (!g[c] || c === base.E || dG[c] < 4 || dh[c] < 0) continue;
+    if (L >= 3 && c !== base.home && Object.keys(base.deco).some(q => Math.max(Math.abs(q % W - x), Math.abs(((q / W) | 0) - y)) <= 1)) continue;
+    out.push(c);
+  }
+  Object.defineProperty(base, '_sc', { value: out.length ? out : [base.home] });
+  return base._sc;
+}
+function levelFor(seed, L, att) {
+  const base = getLevel(seed, L); att = att | 0;
+  if (!base || !att || L === 0 || !base._b) return base;
+  const k = seed + '|' + L + '|' + att;
+  if (attCache.has(k)) return attCache.get(k);
+  const B = base._b, sc = startCells(base), avoid = new Set([base.note, base.panel, base.cctv].filter(c => c >= 0));
+  const st = { s: sc[placeOf(seed + '@s' + L, sc.length, att)], f: Math.floor(RNG(k + '|f')() * 4), avoid };
+  let lv = null;
+  for (let i = 0; i < 40 && !lv; i++) lv = arrange(B.lv, B, RNG(k + '|p' + i), B.easy, k + '|' + i, st);
+  // home и lmStarts — от здания: двери-обманки и стороны ориентиров у всех попыток одни
+  if (lv) { lv.att = att; lv.home = base.home; lv.lmStarts = base.lmStarts; addHides(lv); } else lv = base;
+  if (attCache.size >= 8) attCache.delete(attCache.keys().next().value);
+  attCache.set(k, lv);
+  return lv;
 }
 function bfs(lv, src, blocked, doorOpen) {
   const { W, H, g } = lv, dist = new Int16Array(W * H).fill(-1), q = [src]; dist[src] = 0;
@@ -326,7 +358,7 @@ function tryGen(seed, L, tr, easy) {
   if (d.dupes && lmPos.length > 4 && new Set(lmPos.map(t => lv.deco[t])).size === lmPos.length) lv.deco[lmPos[lmPos.length - 1]] = lv.deco[lmPos[0]];
   // расстановка (15.11): записка, щиток барьера, лазеры, охрана, камеры, щиток видеонаблюдения — в arrange. Не вышла — другая расстановка
   // в том же здании (раньше выбрасывалось всё дело). Дела 1–2 — одна расстановка тем же RNG: планировка как раньше (обучение)
-  const B = { d, dS, dead, wallC };
+  const B = { d, dS, dead, wallC, easy };
   for (let k = 0; k < (L < 2 ? 1 : 8); k++) {
     const a = arrange(lv, B, k ? RNG(seed + '|' + L + '|' + tr + '|a' + k) : r, easy, seed + '|' + L + '|' + tr + '|' + k);
     if (a) { Object.defineProperty(a, '_b', { value: Object.assign({ lv }, B) }); return a; }
@@ -334,15 +366,25 @@ function tryGen(seed, L, tr, easy) {
   return null;
 }
 // расстановка в готовом здании bld. Каждый охранник и каждая камера хоть раз видят путь вора (старт → щиток → записка → сейф → выход),
-// никто не смотрит на сейф, дверь и щитки (там вор стоит долго). key — для своих RNG заходов охраны
-function arrange(bld, B, r, easy, key) {
+// никто не смотрит на сейф, дверь и щитки (там вор стоит долго). key — для своих RNG заходов охраны.
+// st — старт попытки (фаза 4, levelFor): расстановка строится вокруг него, другие места старта не ищутся
+function arrange(bld, B, r, easy, key, st) {
   const lv = Object.assign({}, bld, { note: -1, panel: -1, cctv: -1, lasers: [], guards: [], cams: [], stains: [] });
-  const { L, W, H, g } = lv, { d, dS, dead, wallC } = B, cw = (W - 1) / 2, ch = (H - 1) / 2, id = (x, y) => y * W + x;
+  if (st) { lv.S = st.s; lv.face0 = st.f; }
+  const { L, W, H, g } = lv, { d, wallC } = B, cw = (W - 1) / 2, ch = (H - 1) / 2, id = (x, y) => y * W + x;
+  const dS = st ? bfs(lv, lv.S, null, true) : B.dS, dead = st ? B.dead.filter(t => t !== lv.S) : B.dead;
+  // у попытки записка и щитки по возможности не там, где были в первой попытке (st.avoid)
+  const pref = a => { if (!st || !st.avoid) return a; const b = a.filter(t => !st.avoid.has(t)); return b.length ? b : a; };
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   if (lv.door >= 0) {
     const dD = bfs(lv, lv.door, null, true);
     let nb = -1;
-    const nc = dead.filter(t => t !== lv.gem && Math.min(dS[t], dD[t]) >= 3);
+    let nc = pref(dead.filter(t => t !== lv.gem && Math.min(dS[t], dD[t]) >= 3));
+    if (st && st.avoid && nc.every(t => st.avoid.has(t))) {
+      // свободный тупик только прежний — записку в другую комнату не ближе 3 шагов от старта и двери
+      const rm = []; for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) { const t = id(2 * cx + 1, 2 * cy + 1); if (t !== lv.S && t !== lv.E && t !== lv.gem && !st.avoid.has(t) && Math.min(dS[t], dD[t]) >= 3) rm.push(t); }
+      if (rm.length) nc = rm;
+    }
     if (nc.length) { lv.note = nc[Math.floor(r() * nc.length)]; nb = 3; }
     if (nb < 3) {
       nb = -1;
@@ -355,11 +397,11 @@ function arrange(bld, B, r, easy, key) {
     const pickFar = (arr, skip) => { const c2 = arr.filter(t => t !== skip).sort((a2, b2) => dg[b2] - dg[a2]); return c2.length ? c2[Math.floor(r() * Math.max(1, Math.ceil(c2.length / 2)))] : -1; };
     if (lv.note >= 0 && (dg[lv.note] < 0 || lv.note === lv.gate)) {
       // the code note has to be on this side of the barrier
-      const nd = dead.filter(t => cellsF.includes(t));
+      const nd = pref(dead.filter(t => cellsF.includes(t)));
       lv.note = nd.length ? nd[Math.floor(r() * nd.length)] : pickFar(cellsF, -1);
       if (lv.note < 0) return null;
     }
-    const pd = dead.filter(t => t !== lv.note && cellsF.includes(t));
+    const pd = pref(dead.filter(t => t !== lv.note && cellsF.includes(t)));
     lv.panel = pd.length ? pd[Math.floor(r() * pd.length)] : pickFar(cellsF, lv.note);
     if (lv.panel < 0) return null;
   }
@@ -379,8 +421,6 @@ function arrange(bld, B, r, easy, key) {
     const t = edges[ei]; blocked.add(t);
     if (okPath()) lv.lasers.push({ i: t, m: 0 }); else blocked.delete(t);
   }
-  let nb2 = 0;
-  for (; ei < edges.length && nb2 < d.blink; ei++) { const t = edges[ei]; if (blocked.has(t)) continue; lv.lasers.push({ i: t, m: 1 + (r() < 0.5 ? 1 : 0) }); nb2++; }
   const used = new Set([...special, ...lv.lasers.map(l => l.i)]);
   // путь вора без охраны (через глухие лазеры не ходит): старт → щиток → записка → сейф → выход
   const hard = new Set(lv.lasers.filter(l => l.m === 0).map(l => l.i)), reach = bfs(lv, lv.S, hard, true);
@@ -390,7 +430,7 @@ function arrange(bld, B, r, easy, key) {
   walk(lv.gem, lv.E);
   // где вор стоит долго: сейф, клетка перед дверью (набирает код), щиток барьера
   const spots = [lv.safe ? lv.gem : -1, lv.door >= 0 ? lv.door + (lv.door - lv.gem) : -1, lv.panel].filter(c => c >= 0);
-  const hitsPath = set => { for (const c of set) if (pathT.has(c)) return true; return false; }, onSpot = set => spots.some(c => set.has(c));
+  const hitsPath = set => { for (const c of set) if (pathT.has(c)) return true; return false; }, onSpot = set => spots.some(c => set.has(c)) || (!!st && set.has(lv.S));   // на старт попытки тоже не смотрят
   // клетки, где охранник стоит или которые видит за свой круг
   const sees = gd => { const out = new Set(), P = gPeriod(gd); for (let t = 0; t < P; t++) { const q = guardAt(gd, t); out.add(q.i); ray(lv, q.i, q.face, lv.vr).forEach(c => out.add(c)); } return out; };
   // guards
@@ -424,6 +464,14 @@ function arrange(bld, B, r, easy, key) {
   addSideTrips(lv, dS, used, RNG(key + '|side'));
   // заход в соседнюю комнату, откуда видно сейф, дверь или щиток, отменяем: охранник ходит только по маршруту
   for (const gd of lv.guards) if (gd.side && onSpot(sees(gd))) { delete gd.side; delete gd.end; delete gd.rep; }
+  // мигающие лазеры — после охраны (15.11): не там, где ходит охрана, и не в единственном проходе, где охрана слышит шаги:
+  // там вор крадётся по клетке за такт, а мигающему лазеру на шаг нужны два свободных такта подряд — живьём не пройти
+  const loud = new Set(), heard = new Set();
+  for (const gd of lv.guards) { const P = gPeriod(gd); for (let t = 0; t < P; t++) { const q = guardAt(gd, t).i; if (heard.has(q)) continue; heard.add(q); const dd = bfs(lv, q, null, true); for (let c = 0; c < dd.length; c++) if (dd[c] >= 0 && dd[c] <= HEAR) loud.add(c); } }
+  const only = new Set();
+  if (lv.guards.length) { cutCells(lv, hard, lv.gate < 0 ? [lv.gem, lv.E, lv.note] : [lv.gem, lv.E], only); if (lv.gate >= 0) cutCells(lv, new Set([...hard, lv.gate]), [lv.panel, lv.note], only); }
+  let nb2 = 0;
+  for (; ei < edges.length && nb2 < d.blink; ei++) { const t = edges[ei]; if (blocked.has(t) || used.has(t) || (loud.has(t) && only.has(t))) continue; lv.lasers.push({ i: t, m: 1 + (r() < 0.5 ? 1 : 0) }); used.add(t); nb2++; }
   // cameras on walls, looking along corridors
   // в 3D камера висит на стене комнаты под потолком и поворачивается между двумя проходами: 2 такта смотрит прямо
   // (в комнату и дальше, если проём напротив), 2 такта — в боковую дверь комнаты и дальше. В стену не смотрит.
@@ -440,8 +488,9 @@ function arrange(bld, B, r, easy, key) {
       for (const sd of [(k + 1) % 4, (k + 3) % 4]) { const n = stepT(lv, R, sd); if (n >= 0 && g[n] && rayOk(R, sd, lv.camr - 1)) opts.push([k, sd]); }
     }
     if (!opts.length || lv.cams.some(c => Math.abs(c.i % W - x) + Math.abs(((c.i / W) | 0) - y) < 4)) continue;
-    // камера хоть раз видит путь вора, на сейф, дверь и щиток не смотрит
-    const pick = easy ? opts : opts.filter(([k2, s2]) => { const R2 = id(x + DX[k2], y + DY[k2]), sw = new Set([...ray(lv, t, k2, lv.camr), ...ray(lv, R2, s2, lv.camr - 1)]); return hitsPath(sw) && !onSpot(sw); });
+    // камера хоть раз видит путь вора, на сейф, дверь и щиток не смотрит. Путь видит поперёк: в каждом положении не больше 2 клеток пути —
+    // вдоль пути (3–4 клетки за 2 свободных такта) не пройти, такие расстановки решатель почти всегда отсеивал
+    const pick = easy ? opts : opts.filter(([k2, s2]) => { const a = ray(lv, t, k2, lv.camr), b = ray(lv, id(x + DX[k2], y + DY[k2]), s2, lv.camr - 1), na = a.filter(c => pathT.has(c)).length, nb = b.filter(c => pathT.has(c)).length; return na + nb > 0 && na <= 2 && nb <= 2 && !onSpot(new Set([...a, ...b])); });
     if (!pick.length) continue;
     const [k, sd] = pick[Math.floor(r() * pick.length)], R = id(x + DX[k], y + DY[k]);
     lv.cams.push({ i: t, k, s: sd, room: R, v: [[t, k, lv.camr], [R, sd, lv.camr - 1]] });
@@ -462,7 +511,7 @@ function arrange(bld, B, r, easy, key) {
     const reach = bfs(lv, lv.S, blocked, true), wch = watchedCells(lv), spec = [lv.S, lv.E, lv.gem, lv.door, lv.note, lv.gate, lv.panel], cand = [];
     for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) { const t = id(2 * cx + 1, 2 * cy + 1); if (reach[t] >= 3 && !spec.includes(t) && !wch.has(t) && !lv.lasers.some(l => l.i === t)) cand.push(t); }
     if (!cand.length) return null;
-    const dc = cand.filter(t => dead.includes(t)), pool = dc.length ? dc : cand;
+    const dc = pref(cand.filter(t => dead.includes(t))), pool = dc.length ? dc : pref(cand);
     lv.cctv = pool[Math.floor(r() * pool.length)];
     special.add(lv.cctv);
   }
@@ -481,6 +530,8 @@ function arrange(bld, B, r, easy, key) {
     if (!easy && lv.stains.length < d.stains) return null;
   }
   if (seenBy(lv, 0, lv.S)) return null;
+  // старт попытки: туда не смотрит никто ни в какой такт (такт начала у попытки свой)
+  if (st && watchedCells(lv).has(lv.S)) return null;
   // the thief spends many ticks at the safe and at the door keypad: nobody may ever look there
   if (spotsWatched(lv)) return null;
   const sol = solve(lv); if (!sol || !solveRT(lv)) return null;
@@ -489,7 +540,7 @@ function arrange(bld, B, r, easy, key) {
   const limitOf = n => limitFor(lv, n);
   lv.limit = limitOf(sol.length);
   lv.starts = [{ s: lv.S, f: lv.face0 || 0, best: sol.length, limit: lv.limit }];
-  if (L > 0) {
+  if (L > 0 && !st) {
     // other safe starting spots: every retry begins somewhere new, so the navigator has to find the thief again
     const danger = new Set([...special, ...lv.lasers.map(l => l.i)]);
     for (const gd of lv.guards) { const P = gPeriod(gd); for (let t = 0; t < P; t++) { const q = guardAt(gd, t); danger.add(q.i); ray(lv, q.i, q.face, lv.vr).forEach(c => danger.add(c)); } }
@@ -558,7 +609,7 @@ function addSideTrips(lv, dS, used, r) {
 function addHides(lv) {
   lv.hides = [];
   if (lv.L < 3 || !lv.guards.length) return;
-  const r = RNG(lv.seed + '|hide|' + lv.L), { W, H, g } = lv;
+  const r = RNG(lv.seed + '|hide|' + lv.L + (lv.att ? '|' + lv.att : '')), { W, H, g } = lv;
   const busy = new Set([lv.S, lv.E, lv.gem, lv.note, lv.panel, lv.cctv].filter(c => c >= 0));
   const gp = lv.guards.flatMap(gd => [...gd.path, ...(gd.side || [])]);
   const cand = [];
@@ -574,7 +625,9 @@ function addHides(lv) {
   for (const h of cand) {
     if (lv.hides.length >= want) break;
     if (lv.hides.some(q => Math.abs(q.c % W - h.c % W) + Math.abs(((q.c / W) | 0) - ((h.c / W) | 0)) < 4)) continue;
-    lv.hides.push({ c: h.c, d: h.walls[Math.floor(r() * h.walls.length)], kind: r() < 0.5 ? 'wardrobe' : 'drape' });
+    // к внутренней стене, если есть: на наружных в 3D окна (15.11)
+    const out = d => { const t = stepT(lv, h.c, d), x = t % W, y = (t / W) | 0; return x === 0 || y === 0 || x === W - 1 || y === H - 1; }, inner = h.walls.filter(d => !out(d)), ws = inner.length ? inner : h.walls;
+    lv.hides.push({ c: h.c, d: ws[Math.floor(r() * ws.length)], kind: r() < 0.5 ? 'wardrobe' : 'drape' });
   }
 }
 /* ---------- шум: обычные шаги слышно на HEAR клеток по проходам (крадётся — тихо); охранник идёт туда, стоит HOLD тактов и возвращается ---------- */
@@ -804,14 +857,15 @@ export const EV_RE = /^(g|z|w|n|h|u|j|v|y|T[0-9a-z]{1,5}|[mMr][0-9a-z]{1,4}|k[0-
 // свой у каждой попытки: охрана, камеры и мигающие лазеры каждый раз в другой фазе, заученное «когда идти» не работает.
 // Такт берём, только если с ним дело решается обоими решателями; не нашли — такт 0 (с ним этот старт проверен при генерации).
 // Первая попытка — как раньше: старт S, такт 0. Всё из кода, дела и номера попытки — у вора и штурмана одинаково
-function startPlace(lv, att) {
-  const n = lv.starts.length;
+// место из n по номеру попытки: перестановка на каждые n попыток, на стыке перестановок одно место два раза подряд не выпадает
+function placeOf(key, n, att) {
   if (n < 3) return att % n;
-  const perm = b => { const r = RNG(lv.seed + '@' + lv.L + '@' + b), a = []; for (let i = 0; i < n; i++) a.push(i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const perm = b => { const r = RNG(key + '@' + b), a = []; for (let i = 0; i < n; i++) a.push(i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const b = Math.floor((att - 1) / n), a = perm(b), prev = b ? perm(b - 1)[n - 1] : 0;
   if (a[0] === prev) [a[0], a[1]] = [a[1], a[0]];
   return a[(att - 1) % n];
 }
+function startPlace(lv, att) { return placeOf(lv.seed + '@' + lv.L, lv.starts.length, att); }
 export function startOf(lv, att) {
   att = att | 0;
   const st = lv.starts || [{ s: lv.S, f: lv.face0 || 0, best: lv.best, limit: lv.limit }];
@@ -881,4 +935,4 @@ export function applyEv(lv, s, e, cur) {
 }
 export function simulate(lv, log, att, cur) { const s = newSim(lv, att); for (const e of log) applyEv(lv, s, e, cur); return s; }
 
-export { gPeriod, period, LAMPS, SAFE_ORDERS, SERIES, wireRuleText, wireCut, cctvRuleText, DX, DY, VR, CAM_R, PLACES, GLYPHS, DCOL, SHAPES, ARW, ARWN, REL, RELA, WCOL, hashStr, RNG, safeFor, doorFor, doorTypeOf, panelFor, cctvFor, CCTV_MODELS, diff, getLevel, bfs, guardAt, dirOf, camState, camCells, laserOn, stepT, ray, seenBy, whoCaught, caughtCheck, codeFor, watchedCells };
+export { levelFor, gPeriod, period, LAMPS, SAFE_ORDERS, SERIES, wireRuleText, wireCut, cctvRuleText, DX, DY, VR, CAM_R, PLACES, GLYPHS, DCOL, SHAPES, ARW, ARWN, REL, RELA, WCOL, hashStr, RNG, safeFor, doorFor, doorTypeOf, panelFor, cctvFor, CCTV_MODELS, diff, getLevel, bfs, guardAt, dirOf, camState, camCells, laserOn, stepT, ray, seenBy, whoCaught, caughtCheck, codeFor, watchedCells };

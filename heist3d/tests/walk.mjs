@@ -1,5 +1,5 @@
 // Бот проходит дела (пошагово, по событиям лога): дверь, щиток барьера, сейф, щиток видеонаблюдения (с дела №11). Запуск из heist3d: node tests/walk.mjs "$PWD/src/logic.js" [с какого дела] [по какое]
-// Кодов: 60 на делах 1–6, 20 на 7–10, 10 на больших; на каждом коде три попытки (разные старты и такты начала, коды, провода)
+// Кодов: 60 на делах 1–6, 20 на 7–10, 10 на больших; на каждом коде три попытки (разные старты, такты начала и расстановки охраны, коды, провода)
 const m = await import(process.argv[2]), from = +(process.argv[3] || 1), to = +(process.argv[4] || 21);
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 let r = 777; const rnd = () => (r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
@@ -8,7 +8,7 @@ for (let L = from - 1; L < to; L++) {
   const codes = all.slice(0, L < 6 ? 60 : L < 10 ? 20 : 10);
   let won = 0, fail = [], hacked = 0, cctvN = 0;
   for (const code of codes) for (let att = 0; att < 3; att++) {
-    const lv = m.getLevel(code, L), st = m.startOf(lv, att);
+    const lv = m.levelFor(code, L, att), st = m.startOf(lv, att);   // у попытки своя расстановка (фаза 4)
     const cur = { safe: lv.safe ? m.safeFor(code, L, att) : null, panel: lv.gate >= 0 ? m.panelFor(code, L, att) : null };
     const path = m.solve(lv, { pos: st.s, t: st.t, gem: false, note: lv.note < 0, open: lv.door < 0, gateOff: lv.gate < 0 });
     const s = m.newSim(lv, att), log = ['g'];

@@ -515,120 +515,32 @@ function buildLevel(lv) {
       if (o.userData.flame) flames.push(o.userData.flame);
     }
   }
-  // укрытия: шкаф или портьера у глухой стены; eye — откуда спрятавшийся вор смотрит в комнату
-  const hides = (lv.hides || []).map((h) => {
-    const [dx, dz] = [
-        [0, -1],
-        [1, 0],
-        [0, 1],
-        [-1, 0],
-      ][h.d],
-      s = {
-        room: h.c,
-        wallDir: h.d,
-        x: W.cOf(h.c % lv.W) + (dx * W.ROOM) / 2,
-        z: W.cOf((h.c / lv.W) | 0) + (dz * W.ROOM) / 2,
-      };
-    const o = P.hideModel(
-        h.kind,
-        theme,
-        theme === "mansion" ? null : look.velvet,
-      ),
-      depth = o ? o.userData.size.z : 0.6,
-      width = o ? o.userData.size.x : 1.4;
-    if (o) {
-      o.position.set(s.x, 0, s.z);
-      o.rotation.y = W.yawOf(h.d);
-      decor.add(o);
-    }
-    blockWallSpot(R, s, width + 0.1, depth + 0.05);
-    const eye = new THREE.Object3D();
-    eye.position.set(s.x - dx * (depth + 0.06), 1.5, s.z - dz * (depth + 0.06));
-    group.add(eye);
-    return Object.assign({}, h, {
-      eye,
-      n: new THREE.Vector3(-dx, 0, -dz),
-      spot: s,
-    });
-  });
-  // камеры наблюдения (с дела №5): на стене комнаты под потолком
-  const cams = lv.cams.map((c) => {
-    const o = W.buildCamera(lv, c, P.rawModel("camera"));
-    group.add(o.group);
-    return o;
-  });
-  const walls = W.freeWalls(lv, [
-      ...spots,
-      ...hides.map((h) => h.spot),
-      ...cams.map((o) => o.spot),
-    ]),
-    used = new Set();
-  // выход — служебная дверь в комнате E; ещё две такие же двери-обманки в других комнатах
+  // окна, бра, двери-обманки и выход — часть здания: их места не зависят от расстановки попытки (фаза 4),
+  // поэтому стены считаем свободными только от ориентиров. Камеры, укрытия и щитки потом обходят эти стены
+  const walls = W.freeWalls(lv, spots),
+    used = new Set(),
+    taken = new Map(spots.map((s) => [s.room + ":" + s.wallDir, "lm"])); // стены, занятые зданием: что там висит
   const pick = (room) =>
     walls
       .filter((f) => f.room === room && !used.has(f))
       .sort((a, b) => b.outer - a.outer || a.r - b.r)[0] || null;
+  const take = (f, kind) => {
+    used.add(f);
+    taken.set(f.room + ":" + f.d, kind);
+  };
+  // выход — служебная дверь в комнате E; ещё две такие же двери-обманки в других комнатах
   const exitWall = pick(lv.E);
-  if (exitWall) used.add(exitWall);
-  // щиток лазерного барьера (с дела №9): на свободной стене своей комнаты, иначе сбоку на любой глухой
-  let panelSpot = null;
-  if (lv.panel >= 0) {
-    const f = pick(lv.panel);
-    if (f) {
-      used.add(f);
-      panelSpot = { x: f.x, z: f.z, yaw: f.yaw, wallDir: f.d };
-    } else {
-      const d = [0, 1, 2, 3].find((k) => !lv.g[G.stepT(lv, lv.panel, k)]),
-        [dx, dz] = [
-          [0, -1],
-          [1, 0],
-          [0, 1],
-          [-1, 0],
-        ][d],
-        [cx, cz] = W.cellXZ(lv, lv.panel);
-      // сбоку от середины стены: там бывает ориентир
-      panelSpot = {
-        x: cx + (dx * W.ROOM) / 2 - dz * 1.15,
-        z: cz + (dz * W.ROOM) / 2 + dx * 1.15,
-        yaw: W.yawOf(d),
-        wallDir: d,
-      };
-    }
-    blockWallSpot(R, panelSpot, 0.5, 0.2);
-  }
-  // щиток видеонаблюдения (с дела №11): тоже на свободной стене своей комнаты
-  let cctvSpot = null;
-  if (lv.cctv >= 0) {
-    const f = pick(lv.cctv);
-    if (f) {
-      used.add(f);
-      cctvSpot = { x: f.x, z: f.z, yaw: f.yaw, wallDir: f.d };
-    } else {
-      const d = [0, 1, 2, 3].find((k) => !lv.g[G.stepT(lv, lv.cctv, k)]),
-        [dx, dz] = [
-          [0, -1],
-          [1, 0],
-          [0, 1],
-          [-1, 0],
-        ][d],
-        [cx, cz] = W.cellXZ(lv, lv.cctv);
-      cctvSpot = {
-        x: cx + (dx * W.ROOM) / 2 + dz * 1.15,
-        z: cz + (dz * W.ROOM) / 2 - dx * 1.15,
-        yaw: W.yawOf(d),
-        wallDir: d,
-      };
-    }
-    blockWallSpot(R, cctvSpot, 0.45, 0.2);
-  }
+  if (exitWall) take(exitWall, "door");
+  // старт здания (у попытки свой старт — двери от него не зависят)
+  const home = lv.home != null ? lv.home : lv.S;
   const decoys = walls
-    .filter((f) => ![lv.E, lv.S, lv.gem, lv.panel, lv.cctv].includes(f.room))
+    .filter((f) => ![lv.E, home, lv.gem].includes(f.room) && !used.has(f))
     .sort((a, b) => a.r - b.r);
   const decoyRooms = new Set();
   for (const f of decoys) {
     if (decoyRooms.size >= 2 || decoyRooms.has(f.room)) continue;
     decoyRooms.add(f.room);
-    used.add(f);
+    take(f, "door");
     decor.add(W.buildServiceDoor(f.x, f.z, f.yaw, M));
   }
   const sconceRooms = new Set();
@@ -638,6 +550,7 @@ function buildLevel(lv) {
     if (f.outer && f.r < (look.win === "glass" ? 0.92 : 0.7)) {
       const w = W.buildWindow(f.x, f.z, f.yaw, M, f.r, look.win);
       decor.add(w);
+      take(f, look.win === "glass" ? "glass" : "window");
       w.updateMatrixWorld(true);
       const p = w.localToWorld(w.userData.light.clone());
       p.col = w.userData.lightCol;
@@ -647,6 +560,7 @@ function buildLevel(lv) {
     }
     if (!sconceRooms.has(f.room) && f.r < (look.sconceP || 0.22)) {
       sconceRooms.add(f.room);
+      take(f, "sconce");
       const sc = W.buildSconce(look.sconce);
       sc.group.position.set(f.x, 0, f.z);
       sc.group.rotation.y = f.yaw;
@@ -683,38 +597,13 @@ function buildLevel(lv) {
       c.rotation.y = (((x * 7 + y * 3) % 4) * Math.PI) / 2;
       decor.add(c);
     }
-  // створки в проёмах (кроме двери хранилища и проёма с барьером).
-  // У комнаты с запиской — арки: столик в центре, а распахнутые створки с ним вместе перегораживали проход
-  const noLeaves = new Set([lv.door, lv.gate]);
-  if (lv.note >= 0)
-    for (let k = 0; k < 4; k++) noLeaves.add(G.stepT(lv, lv.note, k));
-  const rd = W.buildRoomDoors(lv, shell.doorways, noLeaves, M);
-  decor.add(rd.group);
-  for (const b of rd.blocks) W.blockRect(R, b[0], b[1], b[2], b[3]);
   group.add(P.bakeStatic(decor, W.SPAN * 3)); // куски 3×3 комнаты
-  const lasers = lv.lasers.map((l) => {
-    const o = W.buildLaser(lv, l);
-    group.add(o.group);
-    return o;
-  });
   // лазерный барьер (с дела №9): горит, пока на щитке не перерезан провод
   const gate = lv.gate >= 0 ? W.buildGate(lv) : null;
   if (gate) group.add(gate.group);
-  const guards = lv.guards.map((gd) => {
-    const gm = GD.makeGuardModel();
-    const o = W.buildGuardPlaceholder(lv, gm && gm.model);
-    if (gm) {
-      o.gm = gm;
-      group.add(gm.cap, gm.torch);
-    }
-    o.spot.visible = o.spot.castShadow = Q.guardLight;
-    group.add(o.group);
-    return Object.assign(o, { gd, yaw: 0 });
-  });
   let safe = null,
     gem = null,
-    door = null,
-    note = null;
+    door = null;
   if (lv.safe) {
     safe = W.buildSafe(lv, M, P.rawModel("safe"));
     group.add(safe.group);
@@ -739,43 +628,223 @@ function buildLevel(lv) {
     door = W.buildDoor(lv, M, P.rawModel("vault"));
     group.add(door.group);
     door.pad.clear(); // кодовую панель ставит attemptProps: у каждой попытки свои лампы
-    const r = cellRect(lv, lv.door);
-    W.blockRect(R, r[0], r[1], r[2], r[3], 2);
-  }
-  if (lv.note >= 0) {
-    note = W.buildNote(lv, M);
-    note.paper.visible = false;
-    group.add(note.group);
-    const [cx, cz] = W.cellXZ(lv, lv.note);
-    W.blockRect(R, cx - 0.35, cz - 0.35, cx + 0.35, cz + 0.35);
   }
   const exit = W.buildExit(lv, M, exitWall);
   group.add(exit.group);
   scene.add(group);
   level = {
     lv,
-    R,
+    R0: R, // растр здания; R — он же плюс подвижный слой попытки
+    R: null,
     group,
+    dyn: null, // подвижный слой попытки (buildArrangement)
+    taken,
+    doorways: shell.doorways,
     theme,
     // модели или текстуры здания ещё грузились — когда догрузятся, уровень соберётся заново
     partial: !W.lookReady(theme) || !P.themePropsReady(theme),
-    lasers,
-    guards,
-    cams,
     gate,
-    panel: panelSpot ? { spot: panelSpot, box: null } : null, // box — щиток попытки
-    cctv: cctvSpot ? { spot: cctvSpot, box: null } : null, // щиток видеонаблюдения, box — свой у каждой попытки
     safe,
     gem,
     door,
-    note,
     exit,
     lamps,
     flames,
-    hides,
     clocks,
     doorAng: 0,
   };
+  buildArrangement(lv);
+}
+// подвижный слой попытки (фаза 4): укрытия, камеры, щитки, створки, лазеры, охрана, столик с запиской.
+// Здание (стены, ориентиры, окна, бра, двери, сейф, дверь хранилища, барьер) не трогаем: у новой попытки
+// своя расстановка в том же здании. Зовут buildLevel и sync, когда у попытки другой lv
+function buildArrangement(lv) {
+  const L0 = level;
+  if (L0.dyn) {
+    // щитки, записка, кодовая панель попытки — свои холсты, их чистит disposePanel
+    // (отцепляем: disposeGroup освободил бы и общие заготовки кнопок, которые бережёт disposePanel)
+    for (const o of [
+      L0.panel && L0.panel.box && L0.panel.box.group,
+      L0.cctv && L0.cctv.box && L0.cctv.box.group,
+      L0.note && L0.note.card && L0.note.card.mesh,
+    ])
+      if (o) {
+        disposePanel(o);
+        o.removeFromParent();
+      }
+    L0.group.remove(L0.dyn);
+    disposeGroup(L0.dyn);
+  }
+  const R = Object.assign({}, L0.R0, { block: L0.R0.block.slice() }),
+    dyn = new THREE.Group(),
+    decor = new THREE.Group(),
+    theme = L0.theme,
+    look = W.LOOKS[theme],
+    taken = L0.taken,
+    DV = [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ];
+  const solid = (c, d) => !lv.g[G.stepT(lv, c, d)];
+  const camFaces = new Set(lv.cams.map((c) => c.room + ":" + ((c.k + 2) % 4)));
+  // укрытия: шкаф или портьера у глухой стены; eye — откуда спрятавшийся вор смотрит в комнату.
+  // Стена занята зданием (окно, бра, дверь, ориентир) — ставим к другой глухой стене той же комнаты
+  const hides = (lv.hides || []).map((h0) => {
+    let h = h0;
+    if (taken.has(h.c + ":" + h.d)) {
+      const d = [0, 1, 2, 3].find(
+        (k) =>
+          solid(h.c, k) &&
+          !taken.has(h.c + ":" + k) &&
+          !camFaces.has(h.c + ":" + k),
+      );
+      if (d != null) h = Object.assign({}, h0, { d });
+    }
+    // другой стены нет — к той же, но в угол: вбок от окна, бра или двери посередине
+    const sh = taken.has(h.c + ":" + h.d) ? 1.1 : 0,
+      [dx, dz] = DV[h.d],
+      s = {
+        room: h.c,
+        wallDir: h.d,
+        x: W.cOf(h.c % lv.W) + (dx * W.ROOM) / 2 - dz * sh,
+        z: W.cOf((h.c / lv.W) | 0) + (dz * W.ROOM) / 2 + dx * sh,
+      };
+    const o = P.hideModel(
+        h.kind,
+        theme,
+        theme === "mansion" ? null : look.velvet,
+      ),
+      depth = o ? o.userData.size.z : 0.6,
+      width = o ? o.userData.size.x : 1.4;
+    if (o) {
+      o.position.set(s.x, 0, s.z);
+      o.rotation.y = W.yawOf(h.d);
+      decor.add(o);
+    }
+    blockWallSpot(R, s, width + 0.1, depth + 0.05);
+    const eye = new THREE.Object3D();
+    eye.position.set(s.x - dx * (depth + 0.06), 1.5, s.z - dz * (depth + 0.06));
+    dyn.add(eye);
+    return Object.assign({}, h, {
+      eye,
+      n: new THREE.Vector3(-dx, 0, -dz),
+      spot: s,
+    });
+  });
+  // камеры наблюдения (с дела №5): на стене комнаты под потолком. Над окном, бра или дверью здания —
+  // сдвигаем вбок по стене (стекло небоскрёба во всю стену — дальше)
+  const cams = lv.cams.map((c) => {
+    const o = W.buildCamera(lv, c, P.rawModel("camera"));
+    const wd = (c.k + 2) % 4,
+      kind = taken.get(c.room + ":" + wd);
+    if (kind) {
+      const [dx, dz] = DV[wd],
+        sh = kind === "glass" ? 1.55 : 1.2;
+      o.group.position.x += -dz * sh;
+      o.group.position.z += dx * sh;
+    }
+    dyn.add(o.group);
+    return o;
+  });
+  const walls = W.freeWalls(lv, [
+      ...hides.map((h) => h.spot),
+      ...cams.map((o) => o.spot),
+    ]).filter((f) => !taken.has(f.room + ":" + f.d)),
+    used = new Set();
+  const pick = (room) =>
+    walls
+      .filter((f) => f.room === room && !used.has(f))
+      .sort((a, b) => b.outer - a.outer || a.r - b.r)[0] || null;
+  // щиток на свободной стене своей комнаты, иначе сбоку на глухой (лучше — не занятой зданием)
+  const wallSpot = (room, side) => {
+    const f = pick(room);
+    if (f) {
+      used.add(f);
+      return { x: f.x, z: f.z, yaw: f.yaw, wallDir: f.d };
+    }
+    const ds = [0, 1, 2, 3].filter((k) => solid(room, k)),
+      d =
+        ds.find((k) => !taken.has(room + ":" + k)) ??
+        ds.find((k) => taken.get(room + ":" + k) !== "glass") ??
+        ds[0],
+      [dx, dz] = DV[d],
+      [cx, cz] = W.cellXZ(lv, room);
+    // сбоку от середины стены: там бывает ориентир
+    return {
+      x: cx + (dx * W.ROOM) / 2 - dz * 1.15 * side,
+      z: cz + (dz * W.ROOM) / 2 + dx * 1.15 * side,
+      yaw: W.yawOf(d),
+      wallDir: d,
+    };
+  };
+  // щиток лазерного барьера (с дела №9)
+  let panelSpot = null;
+  if (lv.panel >= 0) {
+    panelSpot = wallSpot(lv.panel, 1);
+    blockWallSpot(R, panelSpot, 0.5, 0.2);
+  }
+  // щиток видеонаблюдения (с дела №11)
+  let cctvSpot = null;
+  if (lv.cctv >= 0) {
+    cctvSpot = wallSpot(lv.cctv, -1);
+    blockWallSpot(R, cctvSpot, 0.45, 0.2);
+  }
+  // створки в проёмах (кроме двери хранилища и проёма с барьером).
+  // У комнаты с запиской — арки: столик в центре, а распахнутые створки с ним вместе перегораживали проход
+  const noLeaves = new Set([lv.door, lv.gate]);
+  if (lv.note >= 0)
+    for (let k = 0; k < 4; k++) noLeaves.add(G.stepT(lv, lv.note, k));
+  const rd = W.buildRoomDoors(lv, L0.doorways, noLeaves, M);
+  decor.add(rd.group);
+  for (const b of rd.blocks) W.blockRect(R, b[0], b[1], b[2], b[3]);
+  dyn.add(P.bakeStatic(decor, W.SPAN * 6)); // створки и укрытия: куски крупнее, чем у здания, — меньше вызовов отрисовки
+  const lasers = lv.lasers.map((l) => {
+    const o = W.buildLaser(lv, l);
+    dyn.add(o.group);
+    return o;
+  });
+  const guards = lv.guards.map((gd) => {
+    const gm = GD.makeGuardModel();
+    const o = W.buildGuardPlaceholder(lv, gm && gm.model);
+    if (gm) {
+      o.gm = gm;
+      dyn.add(gm.cap, gm.torch);
+    }
+    o.spot.visible = o.spot.castShadow = Q.guardLight;
+    dyn.add(o.group);
+    return Object.assign(o, { gd, yaw: 0 });
+  });
+  let note = null;
+  if (lv.note >= 0) {
+    note = W.buildNote(lv, M);
+    note.paper.visible = false;
+    dyn.add(note.group);
+    const [cx, cz] = W.cellXZ(lv, lv.note);
+    W.blockRect(R, cx - 0.35, cz - 0.35, cx + 0.35, cz + 0.35);
+  }
+  // дверь хранилища в растре закрыта (кадр откроет её, если по логике попытки она открыта)
+  if (lv.door >= 0) {
+    const r = cellRect(lv, lv.door);
+    W.blockRect(R, r[0], r[1], r[2], r[3], 2);
+  }
+  L0.group.add(dyn);
+  Object.assign(L0, {
+    lv,
+    R,
+    dyn,
+    lasers,
+    guards,
+    cams,
+    hides,
+    panel: panelSpot ? { spot: panelSpot, box: null } : null, // box — щиток попытки
+    cctv: cctvSpot ? { spot: cctvSpot, box: null } : null, // щиток видеонаблюдения, box — свой у каждой попытки
+    note,
+    doorFree: false,
+    doorAng: 0,
+    att: -1, // attemptProps повесит панели и записку попытки
+  });
 }
 
 /* ======================= состояние игры (как в 2D) ======================= */
@@ -841,11 +910,16 @@ function sync(full) {
   // «Ещё раз» (своё или напарника): то же дело, новая попытка
   const again = !!lv && lvKey === k && simAtt >= 0 && s.att !== simAtt;
   if (!lv || lvKey !== k) {
-    lv = G.getLevel(seed, s.lvl);
+    lv = G.levelFor(seed, s.lvl, s.att);
     lvKey = k;
     full = true;
     ensureTheme(G.themeOf(lv.name).id);
     buildLevel(lv);
+  } else if (G.levelFor(seed, s.lvl, s.att) !== lv) {
+    // фаза 4: у попытки своя расстановка в том же здании — пересобираем только подвижный слой
+    lv = G.levelFor(seed, s.lvl, s.att);
+    full = true;
+    buildArrangement(lv);
   }
   cur = {
     safe: lv.safe ? G.safeFor(seed, s.lvl, s.att) : null,
@@ -1994,6 +2068,10 @@ function ui() {
         renderResult("fail");
         $("#caught").hidden = false;
         runner.unlock();
+        // у следующей попытки своя расстановка (фаза 4): готовим, пока читают итоги — генерация до полсекунды
+        const s2 = src();
+        if (s2)
+          setTimeout(() => G.levelFor(seedOf(s2), s2.lvl, s2.att + 1), 400);
       }
     }, 2600);
   }
@@ -4013,26 +4091,26 @@ function attemptProps(att) {
   }
   if (L0.panel && cur.panel) {
     if (L0.panel.box) {
-      L0.group.remove(L0.panel.box.group);
+      L0.panel.box.group.removeFromParent();
       disposePanel(L0.panel.box.group);
     }
     const p = makeWirePanel(cur.panel),
       sp = L0.panel.spot;
     p.group.position.set(sp.x, 1.35, sp.z);
     p.group.rotation.y = sp.yaw;
-    L0.group.add(p.group);
+    L0.dyn.add(p.group); // в подвижном слое: у новой расстановки щиток в другой комнате
     L0.panel.box = p;
   }
   if (L0.cctv && cur.cctv) {
     if (L0.cctv.box) {
-      L0.group.remove(L0.cctv.box.group);
+      L0.cctv.box.group.removeFromParent();
       disposePanel(L0.cctv.box.group);
     }
     const p = makeCctvBox(cur.cctv, lv.cams.length),
       sp = L0.cctv.spot;
     p.group.position.set(sp.x, 1.45, sp.z);
     p.group.rotation.y = sp.yaw;
-    L0.group.add(p.group);
+    L0.dyn.add(p.group); // в подвижном слое: у новой расстановки щиток в другой комнате
     L0.cctv.box = p;
   }
 }

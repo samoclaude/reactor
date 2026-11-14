@@ -347,7 +347,8 @@ export function landmarkSide(lv, t) {
   const x = t % lv.W,
     y = (t / lv.W) | 0,
     rooms = [],
-    starts = (lv.starts || []).map((s) => s.s).concat(lv.S);
+    // места старта здания (у попытки свой старт и своя расстановка — ориентиры не прыгают)
+    starts = lv.lmStarts || (lv.starts || []).map((s) => s.s).concat(lv.S);
   for (let d = 0; d < 4; d++) {
     const nx = x + [0, 1, 0, -1][d],
       ny = y + [-1, 0, 1, 0][d];
@@ -1225,7 +1226,11 @@ const views = {};
 function viewFor(kind) {
   if (!views[kind])
     views[kind] =
-      kind === "street" ? streetView() : kind === "sky" ? skyView() : nightView();
+      kind === "street"
+        ? streetView()
+        : kind === "sky"
+          ? skyView()
+          : nightView();
   return views[kind];
 }
 function canvasTex(cv) {
@@ -1278,7 +1283,10 @@ function streetView() {
     // витрина первого этажа
     const sh = g.createLinearGradient(0, 330, 0, 378);
     sh.addColorStop(0, "rgba(255,200,130,.0)");
-    sh.addColorStop(1, rnd() < 0.5 ? "rgba(255,200,130,.35)" : "rgba(30,30,40,.6)");
+    sh.addColorStop(
+      1,
+      rnd() < 0.5 ? "rgba(255,200,130,.35)" : "rgba(30,30,40,.6)",
+    );
     g.fillStyle = sh;
     g.fillRect(x + 10, 334, w - 20, 44);
     x += w + 6 + rnd() * 14;
@@ -1800,10 +1808,7 @@ export function buildSconce(style = "brass") {
     mesh(new THREE.BoxGeometry(0.34, 0.07, 0.1), bronze, 0, 2.28, 0.05);
     mesh(
       new THREE.BoxGeometry(0.3, 0.012, 0.07),
-      smat(
-        "washGlow",
-        () => new THREE.MeshBasicMaterial({ color: 0xffe2b8 }),
-      ),
+      smat("washGlow", () => new THREE.MeshBasicMaterial({ color: 0xffe2b8 })),
       0,
       2.322,
       0.05,
@@ -1998,7 +2003,10 @@ export function buildCeilPanels(cx, cz) {
     g.add(a, b);
   }
   for (const sx of [-0.6, 0.6]) {
-    const pnl = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.02, 1.18), panelMat);
+    const pnl = new THREE.Mesh(
+      new THREE.BoxGeometry(0.58, 0.02, 1.18),
+      panelMat,
+    );
     pnl.position.set(cx + sx, y - 0.004, cz);
     g.add(pnl);
   }
@@ -2040,8 +2048,20 @@ export function buildSkylight(cx, cz, M) {
     [1, -1],
     [1, 1],
     [-1, 1],
-  ].map(([a, b]) => new THREE.Vector3((a * S) / 2 - 0.06 * a, Y - 0.01, (b * S) / 2 - 0.06 * b));
-  const F = C.map((p) => p.clone().addScaledVector(d, (p.y - 0.01) / -d.y).setY(0.008));
+  ].map(
+    ([a, b]) =>
+      new THREE.Vector3(
+        (a * S) / 2 - 0.06 * a,
+        Y - 0.01,
+        (b * S) / 2 - 0.06 * b,
+      ),
+  );
+  const F = C.map((p) =>
+    p
+      .clone()
+      .addScaledVector(d, (p.y - 0.01) / -d.y)
+      .setY(0.008),
+  );
   const pos = [],
     suv = [],
     idx = [];
@@ -2078,8 +2098,17 @@ export function buildSkylight(cx, cz, M) {
   g.add(new THREE.Mesh(sg, skyShaft));
   // пятно на полу с тенью переплёта (крест)
   const pg = new THREE.BufferGeometry();
-  pg.setAttribute("position", new THREE.Float32BufferAttribute(F.flatMap((p) => [cx + p.x, p.y, cz + p.z]), 3));
-  pg.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  pg.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+      F.flatMap((p) => [cx + p.x, p.y, cz + p.z]),
+      3,
+    ),
+  );
+  pg.setAttribute(
+    "uv",
+    new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2),
+  );
   pg.setIndex([0, 2, 1, 0, 3, 2]);
   g.add(
     new THREE.Mesh(
