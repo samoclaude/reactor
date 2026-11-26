@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Мозговой хаб</title>
+<meta name="description" content="Мозговой хаб: игры на счёт, память, логику, прикидку и знания. Тренировка дня, уровни и общая таблица рекордов.">
+<meta name="theme-color" content="#0C0E21">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Реактор">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {}));</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@600;700;800;900&display=swap">
+<style>
+/* VOICE: бодрый аркадный автомат для ума, из той же вселенной, что и Реактор
+   IDEA: мозг как созвездие — каждая игра зажигает свой узел-навык
+   PICTURE: карта мозга из пяти светящихся узлов вокруг уровня игрока
+   COLOUR and TYPE: тёмно-синяя ночь Реактора, пять неоновых цветов навыков; Unbounded + Onest
+   LAYOUT: одна колонка до 560px — карта, тренировка дня, игры, рекорды; игра на весь экран, клавиши снизу под большой палец */
+:root{--bg:#0C0E21;--surface:#15193A;--cell:#1B2048;--line:#2A316A;--fg:#EEF0FF;--muted:#8B91C6;--ok:#5BE3A1;--bad:#FF6B6B;--acc:#5BE3A1;
+--fd:"Unbounded","Arial Black",system-ui,sans-serif;--fu:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--fu);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+[hidden]{display:none!important}
+.glow{position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(120% 45% at 50% -10%,color-mix(in srgb,var(--acc) 20%,transparent),transparent 62%),radial-gradient(80% 35% at 50% 112%,color-mix(in srgb,#47C9FF 12%,transparent),transparent 70%);transition:background .5s}
+.app{position:relative;z-index:1;max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px;
+padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(32px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.brand{display:flex;align-items:center;gap:10px;font:800 15px var(--fd)}
+.brand i{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 12px var(--ok)}
+.streak{display:flex;align-items:center;gap:7px;padding:8px 13px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:14px;white-space:nowrap}
+.streak svg{width:16px;height:16px;fill:#FFB13B}
+.streak b{font:800 15px var(--fd)}
+.hero{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:8px 14px 16px}
+#map{display:block;width:100%;height:auto;max-height:310px;margin:0 auto}
+.ml{font:600 13px var(--fu);fill:var(--fg)}
+.mv{font:700 13px var(--fd)}
+.mc{font:900 26px var(--fd);fill:var(--fg)}
+.ms{font:500 13px var(--fu);fill:var(--muted)}
+.pulse{animation:breathe 3.2s ease-in-out infinite;transform-origin:center;transform-box:fill-box}
+@keyframes breathe{0%,100%{opacity:.18}50%{opacity:.5}}
+.xp{display:flex;flex-direction:column;gap:7px;margin-top:4px}
+.xpl{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.xpl b{font:700 15px var(--fd)}
+.xpl span{color:var(--muted);font-size:14px;white-space:nowrap}
+.bar{height:8px;border-radius:99px;background:var(--cell);overflow:hidden}
+.bar span{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#47C9FF,#5BE3A1);transition:width .6s}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px}
+.dh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.dh h2,.sec{margin:0;font:700 18px/1.25 var(--fd)}
+.dh p{margin:3px 0 0;color:var(--muted);font-size:14px}
+.dcount{font:800 20px var(--fd);color:var(--ok);white-space:nowrap}
+.dlist{display:grid;gap:8px}
+.dg{--c:var(--acc);display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:14px;background:var(--cell);border:1px solid var(--line);text-align:left;min-height:58px}
+.dg span{font-weight:600}
+.dg em{margin-left:auto;font-style:normal;font-size:13px;color:var(--muted);white-space:nowrap}
+.dg.done em{color:var(--ok)}
+.dg.done .ic{opacity:.55}
+.rule{margin:12px 2px 0;font-size:14px;color:var(--muted)}
+.rule b{color:var(--fg);font-weight:600}
+.sec{margin:10px 2px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.gc{--c:var(--acc);display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:14px;border-radius:18px;background:var(--surface);border:1px solid var(--line);text-align:left;min-height:168px;transition:transform .15s,border-color .2s}
+.gc:active{transform:scale(.97)}
+@media(hover:hover){.gc:hover{border-color:color-mix(in srgb,var(--c) 65%,var(--line))}}
+.ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--c) 17%,transparent);color:var(--c)}
+.ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gc b{font:700 15px/1.2 var(--fd)}
+.gc small{color:var(--c);font-size:13px;font-weight:600}
+.gc p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.4}
+.gc .rec{margin-top:auto;font-size:13px;color:var(--fg);font-weight:500}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl th:first-child,.tbl td:first-child{text-align:left;white-space:normal;padding-left:0}
+.tbl th{color:var(--muted);font-weight:600;font-size:13px;max-width:8em;overflow:hidden;text-overflow:ellipsis}
+.tbl td.lead{color:var(--ok);font-weight:700}
+.tbl tr.sum td{color:var(--muted)}
+.scroll{overflow-x:auto}
+.note{color:var(--muted);font-size:13.5px;margin:10px 0 0}
+/* игра */
+.play{position:fixed;inset:0;z-index:5;max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:10px;
+padding:calc(10px + env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.ptop{display:flex;align-items:center;gap:10px;min-height:44px}
+.ib{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;flex:none;border:1px solid var(--line);background:var(--surface)}
+.ib svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ptitle{flex:1;font:700 15px var(--fd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pstat{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted);white-space:nowrap}
+.pscore{font:800 22px var(--fd);color:var(--acc);font-variant-numeric:tabular-nums;min-width:2ch;text-align:right}
+.lives{color:var(--bad);letter-spacing:2px}.lives i{font-style:normal;color:var(--line)}
+.tbar{height:5px;border-radius:99px;background:var(--cell);overflow:hidden}
+.tbar span{display:block;height:100%;width:0;background:var(--acc);border-radius:inherit;transition:width .12s linear}
+.pbody{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;border-radius:22px;padding:10px 6px;transition:background .35s}
+.pin{margin:auto 0;width:100%;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px}
+.play.ok .pbody{background:color-mix(in srgb,var(--ok) 15%,transparent);transition:none}
+.play.bad .pbody{background:color-mix(in srgb,var(--bad) 17%,transparent);transition:none}
+.pctl{display:flex;flex-direction:column;gap:8px}
+.q{font:800 clamp(34px,11vw,54px)/1.1 var(--fd);font-variant-numeric:tabular-nums;text-wrap:balance}
+.qs{font:600 clamp(19px,5.4vw,23px)/1.38 var(--fu);text-wrap:pretty;max-width:30ch}
+.ans{min-width:170px;min-height:64px;padding:6px 16px;border-bottom:3px solid var(--acc);font:800 40px/1.25 var(--fd);font-variant-numeric:tabular-nums;letter-spacing:.02em;word-break:break-all}
+.ans:empty::before{content:"?";color:var(--line)}
+.hint{color:var(--muted);font-size:15px;min-height:1.5em;max-width:34ch}
+.hint.err{color:var(--bad)}.hint.good{color:var(--ok)}
+.hint b{color:var(--fg);font-family:var(--fd)}
+.trace{display:inline-block;margin-top:6px;color:var(--fg);font-size:15px}
+.big{font:900 clamp(60px,21vw,100px)/1.1 var(--fd);color:var(--acc);min-height:1.15em;font-variant-numeric:tabular-nums}
+.big.pop{animation:pop .32s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes pop{from{transform:scale(.55);opacity:0}to{transform:none;opacity:1}}
+.seq{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:420px}
+.seq span{min-width:58px;padding:10px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font:800 21px var(--fd);font-variant-numeric:tabular-nums}
+.seq span.qm{border-color:var(--acc);color:var(--acc)}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;transition:opacity .2s}
+.pad.off{opacity:.3;pointer-events:none}
+.k{height:clamp(50px,7.6vh,62px);border-radius:16px;background:var(--surface);border:1px solid var(--line);font:700 22px var(--fd)}
+.k:active{background:var(--cell);transform:scale(.97)}
+.k.okk{background:var(--acc);color:#0C0E21;border-color:transparent;font-size:18px}
+.opts{display:grid;gap:8px}
+.opt{min-height:52px;padding:12px 16px;border-radius:16px;background:var(--surface);border:1px solid var(--line);text-align:left;font-size:16px;font-weight:500;line-height:1.3}
+.opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 20%,var(--surface))}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 20%,var(--surface))}
+.opt:disabled{cursor:default}
+.btn{min-height:54px;padding:12px 18px;border-radius:16px;background:var(--surface);border:1px solid var(--line);font:700 15px var(--fd)}
+.btn.pri{background:var(--acc);color:#0C0E21;border-color:transparent}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dc{min-height:clamp(120px,20vh,170px);border-radius:20px;background:var(--surface);border:1.5px solid var(--line);font:800 clamp(20px,6.2vw,28px)/1.25 var(--fd);padding:10px;font-variant-numeric:tabular-nums}
+.dc:active{border-color:var(--acc);transform:scale(.98)}
+.qcat{font-size:13px;font-weight:700;color:var(--acc)}
+.qtext{font:600 clamp(19px,5.3vw,23px)/1.36 var(--fu);max-width:32ch;text-wrap:pretty}
+.expl{font-size:15px;line-height:1.45;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 14px;max-width:38ch;text-align:left}
+.res{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;max-width:380px}
+.res-v{font:900 clamp(66px,22vw,104px)/1 var(--fd);color:var(--acc)}
+.res-u{color:var(--muted);margin-bottom:6px}
+.badge{padding:7px 13px;border-radius:99px;background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok);font-weight:700;font-size:14px;margin:4px 0}
+.rrow{display:flex;justify-content:space-between;gap:12px;width:100%;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.rrow span{color:var(--muted)}
+.tip{margin-top:10px;width:100%;text-align:left;font-size:15px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.tip b{display:block;font:700 13px var(--fd);color:var(--acc);margin-bottom:4px}
+.top-l{display:flex;align-items:center;gap:10px}
+a.ib{color:var(--fg);text-decoration:none}
+.who{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;font-size:15px}
+.who b{font-weight:700}
+.inp{flex:1;min-width:0;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--cell);color:var(--fg);font:16px var(--fu);padding:0 14px}
+.inp:focus{outline:2px solid #47C9FF;outline-offset:1px}
+.who .btn{min-height:48px;padding:10px 18px}
+.lnk{color:#47C9FF;font-weight:600;font-size:14px;padding:8px 4px;min-height:44px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:9;transform:translate(-50%,16px);opacity:0;pointer-events:none;max-width:min(92vw,420px);padding:12px 16px;border-radius:14px;background:#1B2048;border:1px solid var(--ok);color:var(--fg);font-size:15px;text-align:center;transition:opacity .25s,transform .25s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="glow"></div>
+
+<main id="hub" class="app">
+  <header class="top">
+    <div class="top-l">
+      <a class="ib" href="../games/" aria-label="Все игры"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
+      <div class="brand"><i></i>Мозговой хаб</div>
+    </div>
+    <div class="streak" id="streak"></div>
+  </header>
+  <section class="hero" aria-label="Карта мозга">
+    <svg id="map" viewBox="0 0 340 256" role="img" aria-label="Уровень навыков"></svg>
+    <div class="xp">
+      <div class="xpl"><b id="rank"></b><span id="xpn"></span></div>
+      <div class="bar"><span id="xpf"></span></div>
+    </div>
+  </section>
+  <section class="card" id="daily"></section>
+  <h2 class="sec">Все игры</h2>
+  <section class="grid" id="grid"></section>
+  <h2 class="sec">Рекорды</h2>
+  <section class="card" id="board"><div id="who" class="who"></div><div id="boardT"></div></section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<section id="play" class="play" hidden>
+  <header class="ptop">
+    <button class="ib" id="back" aria-label="Назад в хаб"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="ptitle" id="pTitle"></div>
+    <div class="pstat"><span id="pStat"></span><span class="pscore" id="pScore">0</span></div>
+  </header>
+  <div class="tbar" id="tbar"><span id="tFill"></span></div>
+  <div class="pbody" id="pBody"></div>
+  <div class="pctl" id="pCtl"></div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>Number(n).toLocaleString("ru-RU");
+const pad2=n=>String(n).padStart(2,"0");
+const pl=(n,a,b,c)=>{n=Math.abs(n)%100;const m=n%10;if(n>10&&n<20)return c;if(m===1)return a;if(m>=2&&m<=4)return b;return c};
+
+/* ---------- справочники ---------- */
+const CATS={calc:{n:"Счёт",c:"#FFB13B"},mem:{n:"Память",c:"#47C9FF"},logic:{n:"Логика",c:"#FF5C93"},est:{n:"Прикидка",c:"#7AA2FF"},know:{n:"Знания",c:"#A6E64B"}};
+const ICON={
+ sprint:'<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/>',
+ chain:'<circle cx="5.5" cy="12" r="3"/><circle cx="18.5" cy="12" r="3"/><path d="M8.5 12h7"/><circle cx="12" cy="12" r="1"/>',
+ life:'<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+ seq:'<path d="M4 20v-3M9.3 20v-7M14.6 20V9M20 20V4"/>',
+ span:'<circle cx="6" cy="6" r="1.4"/><circle cx="12" cy="6" r="1.4"/><circle cx="18" cy="6" r="1.4"/><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/><circle cx="6" cy="18" r="1.4"/><circle cx="12" cy="18" r="1.4"/><circle cx="18" cy="18" r="1.4"/>',
+ est:'<path d="M12 4v16M8 20h8M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>',
+ quiz:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3.5 3.2 14.5 0 18M12 3c-3.2 3.5-3.2 14.5 0 18"/>',
+ wit:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.6 1 2.5h6c0-.9.2-1.7 1-2.5A6 6 0 0 0 12 3z"/>'
+};
+const GAMES=[
+ {id:"sprint",name:"Спринт",cat:"calc",desc:"60 секунд примеров. Без ошибок — сложнее.",u:["очко","очка","очков"],master:80},
+ {id:"chain",name:"Цепочка",cat:"mem",desc:"Действия идут по одному. Держи результат в голове.",u:["шаг","шага","шагов"],master:10},
+ {id:"life",name:"Пропорции",cat:"calc",desc:"Рецепты, скидки, сдача, проценты — задачи из жизни.",u:["очко","очка","очков"],master:160},
+ {id:"seq",name:"Числовые ряды",cat:"logic",desc:"Найди закономерность и следующее число.",u:["ряд","ряда","рядов"],master:12},
+ {id:"span",name:"Запомни число",cat:"mem",desc:"Цифры мелькают по одной — повтори их.",u:["цифра","цифры","цифр"],master:9},
+ {id:"est",name:"Что больше",cat:"est",desc:"Два выражения: выбери большее быстро и на глаз.",u:["очко","очка","очков"],master:30},
+ {id:"quiz",name:"Знания мира",cat:"know",desc:"География, физика, космос, тело, история.",u:"из 10",master:10},
+ {id:"wit",name:"Смекалка",cat:"logic",desc:"Задачи-ловушки: подумай, прежде чем ответить.",u:"из 6",master:6}
+];
+const GM=Object.fromEntries(GAMES.map(g=>[g.id,g]));
+const unitOf=(d,v)=>Array.isArray(d.u)?pl(v,...d.u):d.u;
+const svgI=id=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>`;
+const RANKS=[[1,"Разминка"],[3,"Ученик"],[5,"Счётчик"],[8,"Стратег"],[11,"Мыслитель"],[15,"Аналитик"],[20,"Гроссмейстер"]];
+const rank=l=>RANKS.filter(r=>l>=r[0]).pop()[1];
+
+const TIPS={
+ sprint:["Умножение на 5: умножь на 10 и раздели пополам. 48 × 5 = 480 ÷ 2 = 240.","Складывай по частям: 47 + 38 = 47 + 30 + 8 = 85.","Умножение на 9: умножь на 10 и вычти число. 23 × 9 = 230 − 23 = 207.","Вычитай через круглое: 82 − 47 = 82 − 50 + 3 = 35.","Двузначное × 11: раздвинь цифры и поставь в середину их сумму. 34 × 11 = 3(3+4)4 = 374.","Квадрат числа на 5: 35² → 3 × 4 = 12, допиши 25 → 1225.","Умножай по частям: 17 × 6 = 10 × 6 + 7 × 6 = 60 + 42 = 102."],
+ chain:["Не запоминай действия — держи в голове только текущее число.","Проговаривай промежуточный результат про себя: «двенадцать… двадцать четыре…».","Если сбился, не гадай: восстанови последнее число и считай дальше."],
+ life:["10% — это сдвинуть запятую: 10% от 2400 = 240. 5% — половина от этого, 120.","Пропорция: сначала найди, сколько на одну штуку, потом умножь.","Скидка 25% — это заплатить три четверти цены.","Наценка 100% — цена ровно в 2 раза больше себестоимости.","Сдача: досчитывай до круглого. 3 × 1490 = 4470, до 5000 не хватает 530."],
+ seq:["Сначала посмотри на разницу между соседними числами. Если она меняется — проверь разницу разниц.","Если числа растут очень быстро — там умножение, квадраты или кубы.","Если ряд скачет вверх-вниз — возможно, это два ряда вперемешку."],
+ span:["Разбивай на группы по 3: «481 · 927» запомнить легче, чем 6 отдельных цифр.","Проговаривай цифры ритмично, как номер телефона.","Представь цифры картинкой: 7 — коса, 0 — мяч. Образы держатся дольше."],
+ est:["Округляй: 48 × 21 ≈ 50 × 20 = 1000.","Дроби сравнивай с половиной: 5/9 больше половины, 4/9 — меньше.","15% — это 10% плюс половина от 10%: от 480 будет 48 + 24 = 72."],
+ quiz:["Ошибка — это хорошо: прочитай объяснение, так знание остаётся надолго.","Попробуй вечером рассказать кому-то один новый факт — так он запомнится крепче."],
+ wit:["Первый ответ, который пришёл в голову, часто ловушка. Подставь его и проверь.","В задачах про «столько же машин за столько же минут» найди, сколько делает одна штука за одну минуту."]
+};
+
+/* ---------- вопросы ---------- */
+const QUIZ=[
+["География","Какая река самая длинная в Африке?",["Нил","Конго","Нигер","Замбези"],"Нил — около 6650 км, течёт с юга на север и впадает в Средиземное море."],
+["География","Столица Австралии?",["Канберра","Сидней","Мельбурн","Перт"],"Канберру построили специально как столицу — компромисс между Сиднеем и Мельбурном."],
+["География","Какая страна самая большая по площади?",["Россия","Канада","Китай","США"],"Около 17 млн км². Казахстан — девятая по площади страна мира."],
+["География","Какое озеро самое глубокое в мире?",["Байкал","Иссык-Куль","Танганьика","Балхаш"],"Глубина Байкала — до 1642 м. В нём около пятой части всей пресной поверхностной воды планеты."],
+["География","Какой замкнутый водоём на Земле самый большой по площади?",["Каспийское море","Байкал","Озеро Виктория","Аральское море"],"Каспий — около 370 тыс. км². Его называют морем, но по сути это огромное озеро, и оно омывает Казахстан."],
+["География","Самая высокая гора в мире?",["Эверест (Джомолунгма)","К2 (Чогори)","Хан-Тенгри","Килиманджаро"],"8849 м, Гималаи, граница Непала и Китая."],
+["География","Какая вершина — самая высокая точка Казахстана?",["Хан-Тенгри","Белуха","Талгар","Пик Победы"],"Хан-Тенгри — около 7010 м, на стыке Казахстана, Кыргызстана и Китая."],
+["География","Какой океан самый большой?",["Тихий","Атлантический","Индийский","Северный Ледовитый"],"Тихий океан по площади больше всей суши Земли вместе взятой."],
+["География","В какой стране сейчас больше всего жителей?",["Индия","Китай","США","Индонезия"],"Индия обогнала Китай по населению в 2023 году — в каждой больше 1,4 млрд человек."],
+["География","Какая жаркая пустыня самая большая в мире?",["Сахара","Гоби","Калахари","Каракумы"],"Сахара — около 9 млн км². Если считать холодные пустыни, первое место у Антарктиды."],
+["География","Столица Канады?",["Оттава","Торонто","Монреаль","Ванкувер"],"Оттава — столица, а Торонто — самый большой город Канады."],
+["География","В какой стране находятся Мекка и Медина?",["Саудовская Аравия","ОАЭ","Иордания","Египет"],"Оба священных города находятся на западе Саудовской Аравии, в регионе Хиджаз."],
+["География","Какая страна самая маленькая в мире?",["Ватикан","Монако","Сан-Марино","Лихтенштейн"],"Ватикан — около 0,44 км², меньше многих парков. Он находится внутри Рима."],
+["География","Через какой материк проходят и экватор, и оба тропика?",["Африка","Южная Америка","Австралия","Евразия"],"Экватор идёт через центр Африки, северный тропик — через Сахару, южный — через Намибию и Ботсвану."],
+["География","Какая река самая длинная из протекающих по Казахстану?",["Иртыш","Сырдарья","Урал","Или"],"Иртыш — около 4250 км, из них примерно 1700 км по Казахстану."],
+["География","В какое озеро впадает река Или?",["Балхаш","Алаколь","Иссык-Куль","Зайсан"],"Балхаш необычный: западная часть почти пресная, а восточная — солоноватая."],
+["География","Какую реку считают границей Европы и Азии на западе Казахстана?",["Урал","Иртыш","Ишим","Тобол"],"Поэтому небольшая часть Казахстана к западу от Урала относится к Европе."],
+["География","Самая высокая гора Африки?",["Килиманджаро","Кения","Тубкаль","Эльбрус"],"Около 5895 м — спящий вулкан в Танзании со снегом на вершине почти у экватора."],
+["География","Какой пролив разделяет Азию и Северную Америку?",["Берингов","Гибралтарский","Босфор","Магелланов"],"Ширина — около 86 км. Когда-то на его месте была суша, и по ней древние люди пришли в Америку."],
+["Физика","Чему примерно равна скорость света?",["300 000 км/с","30 000 км/с","3 000 км/с","3 млн км/с"],"За одну секунду свет мог бы облететь Землю примерно 7,5 раза."],
+["Физика","Почему в горах трудно сварить мясо?",["Вода кипит при более низкой температуре","В горах холоднее воздух","Огонь горит хуже","Вода в горах жёстче"],"Давление ниже, и вода закипает раньше 100 °C — на высоте 4–5 км около 85 °C. Мясо варится дольше."],
+["Физика","Что упадёт быстрее в вакууме: молоток или перо?",["Одновременно","Молоток","Перо","Зависит от высоты"],"Без воздуха всё падает одинаково. Астронавт Дэвид Скотт проверил это на Луне в 1971 году."],
+["Физика","В чём измеряется сила тока?",["В амперах","В вольтах","В ваттах","В омах"],"Вольты — напряжение, омы — сопротивление, ватты — мощность."],
+["Физика","Почему небо голубое?",["Воздух сильнее рассеивает синий свет","Небо отражает океан","В воздухе есть голубой газ","Солнце светит голубым"],"Солнечный свет белый. Короткие синие волны рассеиваются в воздухе сильнее, поэтому синий приходит со всех сторон неба."],
+["Физика","Сколько примерно весит 1 литр воды?",["1 кг","0,5 кг","1,5 кг","2 кг"],"Поэтому 1 мл воды — это примерно 1 г. Удобно для рецептов."],
+["Физика","С какой скоростью примерно идёт звук в воздухе?",["340 м/с","34 м/с","3 400 м/с","300 000 км/с"],"Поэтому гром слышно позже вспышки: каждые 3 секунды задержки — примерно 1 км до молнии."],
+["Физика","Какой металл проводит электричество лучше всех?",["Серебро","Медь","Золото","Алюминий"],"Медь почти так же хороша и намного дешевле — поэтому провода делают из меди."],
+["Физика","Почему лёд плавает в воде?",["Лёд менее плотный, чем вода","В нём пузырьки воздуха","Его держит пена","Он холоднее воды"],"Замерзая, вода расширяется примерно на 9%. Поэтому в морозилке лопаются бутылки с водой."],
+["Физика","Чему примерно равно ускорение свободного падения на Земле?",["9,8 м/с²","1 м/с²","98 м/с²","3,7 м/с²"],"Каждую секунду падения скорость растёт примерно на 10 м/с. 3,7 м/с² — это на Марсе."],
+["Физика","В чём измеряется мощность?",["В ваттах","В джоулях","В ньютонах","В паскалях"],"Джоуль — энергия, ватт — энергия в секунду. Чайник на 2000 Вт тратит 2000 Дж каждую секунду."],
+["Физика","Какая сила удерживает Луну рядом с Землёй?",["Гравитация","Магнетизм","Солнечный ветер","Давление атмосферы"],"Земля притягивает Луну, а Луна своим притяжением создаёт приливы в океанах."],
+["Космос","Какая планета самая большая в Солнечной системе?",["Юпитер","Сатурн","Нептун","Уран"],"В Юпитер поместилось бы больше 1300 Земель."],
+["Космос","Какая планета ближе всех к Солнцу?",["Меркурий","Венера","Марс","Земля"],"Год на Меркурии длится всего 88 земных суток."],
+["Космос","Какая планета самая горячая?",["Венера","Меркурий","Марс","Юпитер"],"На Венере около 465 °C: плотная атмосфера из углекислого газа держит тепло, как парник. Хотя Меркурий ближе к Солнцу."],
+["Космос","С какого космодрома полетел Юрий Гагарин?",["Байконур","Плесецк","Восточный","Мыс Канаверал"],"Байконур находится в Казахстане, в Кызылординской области. Полёт был 12 апреля 1961 года."],
+["Космос","Сколько примерно лет Вселенной?",["13,8 млрд лет","4,5 млрд лет","1 млрд лет","100 млрд лет"],"А 4,5 млрд лет — это возраст Земли и Солнечной системы."],
+["Космос","Почему с Земли видна только одна сторона Луны?",["Она поворачивается вокруг себя за то же время, за которое облетает Землю","Луна не вращается","Вторую сторону закрывает тень Земли","Так кажется из-за атмосферы"],"Это приливный захват: и оборот вокруг Земли, и оборот вокруг своей оси занимают около 27 суток."],
+["Космос","За сколько примерно свет от Солнца долетает до Земли?",["8 минут","8 секунд","1 час","1 сутки"],"До Солнца около 150 млн км. Если бы оно погасло, мы узнали бы об этом только через 8 минут."],
+["Космос","Почему Марс красный?",["В его грунте много оксида железа — ржавчины","Он очень горячий","Его атмосфера из неона","Он отражает свет Солнца красным"],"Ржавая пыль поднимается в атмосферу, поэтому и небо на Марсе днём рыжеватое."],
+["Тело человека","Сколько костей у взрослого человека?",["206","186","256","300"],"У младенца костей около 300, но многие со временем срастаются."],
+["Тело человека","Какой орган у человека самый большой?",["Кожа","Печень","Мозг","Лёгкие"],"Площадь кожи взрослого — около 1,5–2 м²."],
+["Тело человека","Сколько воды примерно в теле взрослого человека?",["Около 60%","Около 30%","Около 90%","Около 10%"],"Даже небольшое обезвоживание, около 2%, уже ухудшает внимание. Пей воду, когда занимаешься."],
+["Тело человека","Сколько энергии тела потребляет мозг?",["Около 20%","Около 2%","Около 50%","Около 5%"],"При этом мозг весит всего около 2% от тела."],
+["Тело человека","Что сон делает с памятью?",["Во сне мозг закрепляет то, что ты узнал за день","Во сне мозг полностью выключается","Сон нужен только мышцам","На память сон не влияет"],"Поэтому после учёбы или тренировки мозга важно нормально выспаться."],
+["Тело человека","Сколько камер в сердце человека?",["4","2","3","6"],"Два предсердия и два желудочка. Сердце делает около 100 тысяч ударов в сутки."],
+["Тело человека","Какую группу крови называют универсальной донорской?",["I (0), резус отрицательный","IV (AB), резус положительный","II (A)","III (B)"],"Кровь I отрицательной группы переливают в экстренных случаях, когда нет времени узнать группу."],
+["Природа","Какое наземное животное самое быстрое?",["Гепард","Лев","Антилопа","Страус"],"Гепард разгоняется примерно до 100–110 км/ч, но только на короткий рывок."],
+["Природа","Какое животное самое большое на Земле?",["Синий кит","Африканский слон","Кашалот","Китовая акула"],"Синий кит бывает длиной до 30 м и весом больше 150 тонн."],
+["Природа","Что выделяют растения при фотосинтезе?",["Кислород","Углекислый газ","Азот","Водород"],"Растения берут углекислый газ и воду, а на свету делают сахар и выделяют кислород."],
+["Природа","Какого газа больше всего в воздухе?",["Азота","Кислорода","Углекислого газа","Водорода"],"Азота около 78%, кислорода около 21%, углекислого газа — меньше 0,1%."],
+["Химия","Какой металл жидкий при комнатной температуре?",["Ртуть","Свинец","Олово","Алюминий"],"Ртуть ядовита, поэтому старые ртутные градусники нельзя разбивать."],
+["Химия","Что такое ржавчина?",["Оксид железа","Соль","Плесень","Углерод"],"Железо соединяется с кислородом и водой. Металл красят, чтобы воздух и влага до него не добрались."],
+["Химия","Какой элемент — основа всего живого?",["Углерод","Кремний","Железо","Гелий"],"Углерод умеет строить длинные цепочки — из них состоят белки, жиры и ДНК."],
+["Химия","Какая формула у поваренной соли?",["NaCl","H₂O","CO₂","O₂"],"Натрий и хлор. H₂O — вода, CO₂ — углекислый газ."],
+["История","В каком году человек впервые полетел в космос?",["1961","1957","1969","1975"],"1957 — первый спутник, 1961 — Гагарин, 1969 — высадка на Луну."],
+["История","Слово «алгоритм» происходит от имени какого учёного?",["Аль-Хорезми","Ибн Сина","Аль-Фараби","Улугбек"],"Аль-Хорезми жил в IX веке. От названия его книги «аль-джабр» пошло и слово «алгебра»."],
+["История","Кого называли «Вторым учителем» после Аристотеля?",["Аль-Фараби","Ибн Сину","Аль-Хорезми","Абая"],"Аль-Фараби родился в Отраре — на территории нынешнего Казахстана. Он писал о философии, логике и музыке."],
+["История","Кто написал «Канон врачебной науки», по которому сотни лет учили врачей?",["Ибн Сина (Авиценна)","Гиппократ","Аль-Фараби","Гален"],"Книгу Ибн Сины использовали в университетах Европы и Востока до XVII века."],
+["История","Сколько примерно лет пирамиде Хеопса?",["Около 4500","Около 2000","Около 1000","Около 10 000"],"Её построили примерно в 2560 году до н. э. Почти 4000 лет она была самым высоким сооружением в мире."],
+["История","Кто получил патент на телефон в 1876 году?",["Александр Белл","Томас Эдисон","Никола Тесла","Александр Попов"],"Попов работал над радио, Эдисон — над лампой и фонографом."],
+["Мир","Какой язык родной для наибольшего числа людей?",["Китайский","Английский","Испанский","Хинди"],"Английский — самый распространённый, если считать и тех, кто выучил его вторым языком."],
+["Мир","Какая валюта в Японии?",["Иена","Юань","Вона","Рупия"],"Юань — в Китае, вона — в Корее, рупия — в Индии."],
+["Математика","Чему равна сумма углов треугольника?",["180°","360°","90°","270°"],"У любого треугольника сумма трёх углов — 180°. У четырёхугольника — 360°."],
+["Математика","Сколько секунд в одном часе?",["3600","360","600","6000"],"60 минут × 60 секунд = 3600. А в сутках 86 400 секунд."],
+["Математика","Число π примерно равно…",["3,14","2,71","1,61","3,41"],"π показывает, во сколько раз длина окружности больше диаметра. 2,71 — это число e, 1,61 — золотое сечение."],
+["Математика","Какое из чисел простое?",["17","21","27","51"],"17 делится только на 1 и на себя. 21 = 3 × 7, 27 = 3 × 9, 51 = 3 × 17."]
+];
+const WIT=[
+["Ловушка","Бита и мяч вместе стоят 1100 ₸. Бита дороже мяча на 1000 ₸. Сколько стоит мяч?",["50 ₸","100 ₸","150 ₸","10 ₸"],"Если мяч 50, бита 1050 — вместе 1100. При мяче за 100 бита стоила бы 1100, а вместе 1200."],
+["Ловушка","5 машин делают 5 деталей за 5 минут. За сколько минут 100 машин сделают 100 деталей?",["5 минут","100 минут","20 минут","1 минуту"],"Каждая машина делает 1 деталь за 5 минут. 100 машин — 100 деталей за те же 5 минут."],
+["Ловушка","Кувшинки на озере каждый день удваиваются. Всё озеро заросло за 48 дней. За сколько дней заросла половина?",["47","24","46","12"],"За день до конца площадь была вдвое меньше — то есть половина."],
+["Ловушка","Что тяжелее: килограмм железа или килограмм пуха?",["Одинаково","Железо","Пух","Зависит от влажности"],"Килограмм — это килограмм. Просто пух занимает намного больше места."],
+["Ловушка","В забеге ты обогнал того, кто бежал вторым. Какой ты теперь?",["Второй","Первый","Третий","Нельзя сказать"],"Ты занял его место — второе. Первый всё ещё впереди."],
+["Ловушка","Сколько раз можно вычесть 5 из 25?",["Один раз","5 раз","4 раза","Бесконечно"],"После первого раза ты вычитаешь уже из 20, а не из 25."],
+["Ловушка","У пастуха было 17 овец. Все, кроме 9, убежали. Сколько осталось?",["9","8","17","0"],"«Все, кроме 9» — значит, 9 остались."],
+["Ловушка","Сколько месяцев в году имеют 28 дней?",["Все 12","1","2","Ни одного"],"В каждом месяце есть 28-е число."],
+["Логика","3 кошки ловят 3 мышей за 3 минуты. Сколько кошек поймают 100 мышей за 100 минут?",["3","100","33","300"],"Одна кошка ловит мышь за 3 минуты. За 100 минут 3 кошки поймают 3 × 100 ÷ 3 = 100 мышей."],
+["Логика","У Айгерим три брата. У каждого брата одна сестра. Сколько детей в семье?",["4","6","7","5"],"Сестра у всех братьев одна и та же — сама Айгерим. 3 брата + она = 4."],
+["Логика","Часы бьют 6 ударов за 5 секунд. За сколько секунд они пробьют 12 ударов?",["11","10","12","9"],"Между 6 ударами 5 промежутков по 1 секунде. Между 12 ударами — 11 промежутков."],
+["Логика","Улитка ползёт на столб высотой 10 м: днём поднимается на 3 м, ночью сползает на 2 м. На какой день она будет наверху?",["На 8-й","На 10-й","На 7-й","На 9-й"],"За 7 суток она поднимется на 7 м, а на 8-й день проползёт ещё 3 м и будет наверху — сползти уже не успеет."],
+["Логика","Поезд длиной 200 м едет по мосту длиной 300 м со скоростью 10 м/с. За сколько секунд он полностью проедет мост?",["50","30","20","25"],"Голова поезда проходит весь мост и ещё длину поезда: 300 + 200 = 500 м, 500 ÷ 10 = 50 с."],
+["Логика","Сколько будет 2 + 2 × 2?",["6","8","4","10"],"Сначала умножение: 2 × 2 = 4, потом 2 + 4 = 6."],
+["Логика","Цена выросла на 10%, а потом упала на 10%. Что стало с ценой?",["Стала на 1% меньше","Вернулась к прежней","Стала на 1% больше","Стала на 10% меньше"],"Было 100. +10% = 110. −10% от 110 = 99. Проценты считаются от разных чисел."],
+["Логика","В ящике 10 чёрных и 10 белых носков, темно. Сколько надо взять, чтобы точно была пара одного цвета?",["3","2","11","20"],"Из любых трёх носков двух цветов хотя бы два совпадут."],
+["Логика","В очереди перед тобой 5 человек, а позади 4. Сколько всего людей в очереди?",["10","9","11","8"],"5 впереди + 4 сзади + ты = 10."],
+["Логика","Один распил бревна занимает 2 минуты. За сколько минут распилить бревно на 5 частей?",["8","10","12","6"],"Для 5 частей нужно 4 распила: 4 × 2 = 8 минут."],
+["Логика","Какое число лишнее: 2, 3, 5, 9, 11, 13?",["9","2","11","13"],"Все остальные — простые числа. 9 = 3 × 3."],
+["Логика","Туда велосипедист ехал 20 км/ч, обратно — 30 км/ч. Какая средняя скорость за всю поездку?",["24 км/ч","25 км/ч","26 км/ч","22 км/ч"],"Возьми путь 60 км: туда 3 ч, обратно 2 ч. 120 км за 5 ч = 24 км/ч. Медленная часть длится дольше, поэтому не 25."],
+["Логика","Сколько всего квадратов любого размера на шахматной доске 8×8?",["204","64","128","256"],"64 маленьких + 49 квадратов 2×2 + 36 квадратов 3×3 + … + 1 большой = 204."],
+["Логика","Продолжи ряд: 1, 11, 21, 1211, 111221, …",["312211","1112221","221112","122211"],"Каждое число описывает предыдущее вслух: 111221 — «три единицы, две двойки, одна единица» → 312211."],
+["Логика","Сколько получится, если 30 разделить на половину и прибавить 10?",["70","25","40","20"],"Разделить на половину — то же, что умножить на 2: 30 ÷ 0,5 = 60, плюс 10 = 70."],
+["Логика","Фонарь мигает каждые 30 секунд, первый раз — сразу при включении. Через сколько секунд он мигнёт в третий раз?",["60","90","30","120"],"Первый раз — в 0 с, второй — в 30 с, третий — в 60 с."],
+["Логика","2 человека за 2 дня съедают 2 пиццы. Сколько пицц съедят 4 человека за 4 дня?",["8","4","16","2"],"Один человек съедает 1 пиццу за 2 дня, то есть ½ в день. 4 человека × 4 дня × ½ = 8."],
+["Логика","Мама старше сына на 25 лет. Через 5 лет она будет старше его в 2 раза. Сколько сейчас сыну?",["20","25","15","10"],"Разница всегда 25 лет. Если мама вдвое старше, сыну тогда 25 — значит, сейчас 20."]
+];
+
+/* ---------- состояние ---------- */
+const LS="brainhub-v1";
+const blank=()=>({v:1,xp:0,games:0,best:{},hist:{},played:{},done:{},seen:{}});
+const obj=x=>x&&typeof x==="object"&&!Array.isArray(x)?x:{};
+function clean(o){o=obj(o);return {v:1,xp:Math.max(0,+o.xp||0),games:Math.max(0,+o.games||0),best:{...obj(o.best)},hist:{...obj(o.hist)},played:{...obj(o.played)},done:{...obj(o.done)},seen:{...obj(o.seen)}}}
+let S=blank();
+try{S=clean(JSON.parse(localStorage.getItem(LS)))}catch(e){S=blank()}
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+
+const dkey=d=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const today=()=>dkey(new Date());
+function levelOf(xp){let l=1,need=100;while(xp>=need){xp-=need;l++;need=100+40*(l-1)}return {l,cur:xp,need}}
+function streak(){let n=0;const d=new Date();if(!S.done[dkey(d)])d.setDate(d.getDate()-1);while(S.done[dkey(d)]){n++;d.setDate(d.getDate()-1)}return n}
+function dailySet(d){let h=7;for(const c of d)h=(h*31+c.charCodeAt(0))>>>0;return [["sprint","life"][h%2],["chain","span"][(h>>>3)%2],["seq","est","quiz","wit"][(h>>>6)%4]]}
+const playedToday=()=>Array.isArray(S.played[today()])?S.played[today()]:[];
+function skill(cat){let sum=0,cnt=0;for(const g of GAMES){if(g.cat!==cat)continue;const h=S.hist[g.id];if(!Array.isArray(h)||!h.length)continue;const last=h.slice(-5);sum+=last.reduce((s,x)=>s+Math.min(1,(+x||0)/g.master),0)/last.length;cnt++}return cnt?Math.round(sum/cnt*100):null}
+
+function record(id,score){
+  const def=GM[id],prev=+S.best[id]||0,isBest=score>prev;
+  if(isBest)S.best[id]=score;
+  const h=Array.isArray(S.hist[id])?S.hist[id]:[];h.push(score);while(h.length>10)h.shift();S.hist[id]=h;
+  const xp=10+Math.round(Math.min(1,score/def.master)*40);
+  const l0=levelOf(S.xp).l;S.xp+=xp;const l1=levelOf(S.xp).l;
+  S.games++;
+  const d=today(),p=playedToday().slice();if(!p.includes(id))p.push(id);S.played[d]=p;
+  const cut=new Date();cut.setDate(cut.getDate()-14);const ck=dkey(cut);
+  for(const k of Object.keys(S.played))if(k<ck)delete S.played[k];
+  const wasDone=!!S.done[d];if(!wasDone&&dailySet(d).every(x=>p.includes(x)))S.done[d]=1;
+  saveAll();
+  return {xp,isBest:isBest&&score>0,lvlUp:l1>l0,newLvl:l1,dailyNow:!wasDone&&!!S.done[d]};
+}
+
+/* ---------- облако: тот же Supabase-проект reactor-game, таблица brain_players ---------- */
+const SB_URL="https://ulfqprrjdyycznobirxw.supabase.co";
+const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVsZnFwcnJqZHl5Y3pub2Jpcnh3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTg4NTMsImV4cCI6MjEwOTM3NDg1M30.zIjRlMNnqg59jZRprHcCoIkoBiIis45vw5vP4bhF_tc";
+const board={state:"loading",rows:[]};
+const keyName=s=>String(s||"").trim().toLowerCase().replace(/ё/g,"е");
+const getLS=(k,d)=>{try{const v=localStorage.getItem("brain:"+k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const setLS=(k,v)=>{try{if(v==null)localStorage.removeItem("brain:"+k);else localStorage.setItem("brain:"+k,JSON.stringify(v))}catch(e){}};
+function guessName(){const n=getLS("name",null);if(n!=null)return String(n);
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/:name$/.test(k)&&k!=="brain:name"){const v=JSON.parse(localStorage.getItem(k));if(v&&String(v).trim())return String(v)}}}catch(e){}
+  return ""}
+let myName=guessName().trim().slice(0,16),editingName=false;
+async function sb(path,opts={}){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),10000);
+  try{const r=await fetch(SB_URL+"/rest/v1/"+path,Object.assign({},opts,{signal:ac.signal,headers:Object.assign({apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},opts.headers||{})}));
+    if(!r.ok)throw new Error("http "+r.status);const t=await r.text();return t?JSON.parse(t):null}
+  finally{clearTimeout(to)}}
+let pushing=false,pushAgain=false;
+async function push(){
+  if(!myName||S.games<1)return;if(pushing){pushAgain=true;return}pushing=true;
+  const row={name_key:keyName(myName),player:myName,best:{...S.best},lvl:levelOf(S.xp).l,xp:S.xp,streak:streak(),games:S.games,state:JSON.parse(JSON.stringify(S)),updated_at:new Date().toISOString()};
+  try{await sb("brain_players?on_conflict=name_key",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(row)});setLS("dirty",null)}catch(e){setLS("dirty",1)}
+  pushing=false;if(pushAgain){pushAgain=false;await push()}}
+async function loadBoard(){
+  try{const rows=await sb("brain_players?select=name_key,player,best,lvl,streak,xp&order=xp.desc&limit=12");board.rows=Array.isArray(rows)?rows:[];board.state="ok"}
+  catch(e){board.state="off"}
+  renderBoard()}
+function saveAll(){saveLocal();setLS("dirty",1);push().then(loadBoard)}
+function merge(c){c=clean(c);const a=S,m=blank();
+  m.xp=Math.max(a.xp,c.xp);m.games=Math.max(a.games,c.games);
+  for(const k of new Set([...Object.keys(a.best),...Object.keys(c.best)]))m.best[k]=Math.max(+a.best[k]||0,+c.best[k]||0);
+  m.done={...c.done,...a.done};
+  for(const k of new Set([...Object.keys(a.played),...Object.keys(c.played)]))m.played[k]=[...new Set([...(Array.isArray(a.played[k])?a.played[k]:[]),...(Array.isArray(c.played[k])?c.played[k]:[])])];
+  const src=c.xp>a.xp?c:a;m.hist=src.hist;m.seen=src.seen;S=m}
+async function sync(){
+  if(myName){
+    try{const rows=await sb("brain_players?select=state&name_key=eq."+encodeURIComponent(keyName(myName)));
+      const cloud=rows&&rows[0]?rows[0].state:null;const was=JSON.stringify(clean(cloud));
+      if(cloud){merge(cloud);saveLocal();renderHub()}
+      if(getLS("dirty",null)||JSON.stringify(S)!==was)await push()}catch(e){}
+  }
+  await loadBoard()}
+function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),3500)}
+function applyRestore(){
+  const m=location.hash.match(/^#restore=([A-Za-z0-9_-]+)$/);if(!m)return;
+  try{const bin=atob(m[1].replace(/-/g,"+").replace(/_/g,"/"));const txt=new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));
+    merge(JSON.parse(txt));saveLocal();setLS("dirty",1);toast(`Прогресс перенесён: уровень ${levelOf(S.xp).l}`)}catch(e){}
+  try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
+function renderWho(){
+  const el=$("#who");
+  if(myName&&!editingName){el.innerHTML=`<span>В таблице ты — <b></b></span><button class="lnk" type="button" data-act="rename">сменить имя</button>`;el.querySelector("b").textContent=myName;return}
+  el.innerHTML=`<form class="who" id="nameForm" style="margin:0;width:100%"><input class="inp" id="inName" maxlength="16" autocomplete="nickname" placeholder="Твоё имя для рекордов"><button class="btn pri" type="submit">Готово</button></form>`;
+  $("#inName").value=myName;
+}
+$("#who").addEventListener("submit",e=>{e.preventDefault();const n=$("#inName").value.trim().slice(0,16);if(!n)return;
+  myName=n;setLS("name",n);editingName=false;renderWho();board.state="loading";renderBoard();sync()});
+$("#who").addEventListener("click",e=>{if(e.target.closest('[data-act="rename"]')){editingName=true;renderWho();$("#inName").focus()}});
+async function initCloud(){applyRestore();renderHub();renderWho();await sync()}
+addEventListener("hashchange",()=>{if(/^#restore=/.test(location.hash)){applyRestore();renderHub();sync()}});
+
+/* ---------- хаб ---------- */
+function drawMap(){
+  const keys=Object.keys(CATS),cx=170,cy=128,r=88,lv=levelOf(S.xp).l;
+  const P=keys.map((k,i)=>{const a=(-90+i*72)*Math.PI/180;return {k,i,x:+(cx+r*Math.cos(a)).toFixed(1),y:+(cy+r*Math.sin(a)).toFixed(1),s:skill(k)}});
+  let h='<defs><filter id="bl" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="7"/></filter></defs>';
+  h+=P.map((p,i)=>{const q=P[(i+1)%5];return `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="#2A316A" stroke-width="1.5"/>`}).join("");
+  h+=P.map(p=>{const s=(p.s||0)/100;return `<line x1="${cx}" y1="${cy}" x2="${p.x}" y2="${p.y}" stroke="${CATS[p.k].c}" stroke-opacity="${(.14+.6*s).toFixed(2)}" stroke-width="${(1.5+2.5*s).toFixed(1)}"/>`}).join("");
+  h+=P.map(p=>{const s=(p.s||0)/100,c=CATS[p.k].c,rr=+(9+9*s).toFixed(1),none=p.s==null;
+    let lx=p.x,ly=p.y+rr+16,anc="middle";
+    if(p.i===0){lx=p.x+rr+10;ly=p.y-1;anc="start"}
+    return `<circle cx="${p.x}" cy="${p.y}" r="${rr+6}" fill="${c}" opacity="${none?0:(.18+.55*s).toFixed(2)}" filter="url(#bl)"/>`+
+    `<circle cx="${p.x}" cy="${p.y}" r="${rr}" fill="${none?"#1B2048":c}" fill-opacity="${none?1:(.3+.7*s).toFixed(2)}" stroke="${c}" stroke-width="2"/>`+
+    `<text x="${lx}" y="${ly}" text-anchor="${anc}" class="ml">${CATS[p.k].n}</text>`+
+    `<text x="${lx}" y="${ly+15}" text-anchor="${anc}" class="mv" fill="${c}">${none?"—":p.s+"%"}</text>`}).join("");
+  h+=`<circle cx="${cx}" cy="${cy}" r="40" fill="#5BE3A1" filter="url(#bl)" class="pulse"/><circle cx="${cx}" cy="${cy}" r="35" fill="#15193A" stroke="#5BE3A1" stroke-width="2"/>`+
+     `<text x="${cx}" y="${cy+4}" text-anchor="middle" class="mc">${lv}</text><text x="${cx}" y="${cy+21}" text-anchor="middle" class="ms">уровень</text>`;
+  $("#map").innerHTML=h;
+}
+function renderHub(){
+  drawMap();
+  const L=levelOf(S.xp),st=streak();
+  $("#rank").textContent=`Уровень ${L.l} · ${rank(L.l)}`;
+  $("#xpn").textContent=`${L.cur} / ${L.need} опыта`;
+  $("#xpf").style.width=Math.round(L.cur/L.need*100)+"%";
+  $("#streak").innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-9.5z"/></svg><b>${st}</b> ${pl(st,"день","дня","дней")} подряд`;
+  const set=dailySet(today()),p=playedToday(),dn=set.filter(x=>p.includes(x)).length;
+  $("#daily").innerHTML=`<div class="dh"><div><h2>Тренировка дня</h2><p>${dn===3?"Сегодня всё сделано. Завтра будут новые игры.":"3 игры, около 10 минут. Сделай все три, чтобы серия продолжилась."}</p></div><div class="dcount">${dn}/3</div></div>
+  <div class="dlist">${set.map(id=>{const g=GM[id],ok=p.includes(id);return `<button class="dg${ok?" done":""}" data-g="${id}" style="--c:${CATS[g.cat].c}"><span class="ic">${svgI(id)}</span><span>${g.name}</span><em>${ok?"готово":"играть"}</em></button>`}).join("")}</div>
+  <p class="rule"><b>Правило на каждый день:</b> прежде чем открыть калькулятор или спросить ИИ, прикинь ответ в голове.</p>`;
+  $("#grid").innerHTML=GAMES.map(g=>{const b=+S.best[g.id]||0;return `<button class="gc" data-g="${g.id}" style="--c:${CATS[g.cat].c}"><span class="ic">${svgI(g.id)}</span><b>${g.name}</b><small>${CATS[g.cat].n}</small><p>${g.desc}</p><span class="rec">${b?`Рекорд: ${b} ${unitOf(g,b)}`:"Ещё не играл"}</span></button>`}).join("");
+  renderBoard();
+}
+function renderBoard(){
+  const me={key:keyName(myName),me:true,best:S.best,lvl:levelOf(S.xp).l,st:streak()};
+  const players=[me];
+  if(board.state==="ok")for(const r of board.rows){const k=keyName(r.name_key||r.player);if(!k||k===me.key)continue;
+    players.push({key:k,name:String(r.player||"Игрок").slice(0,16),best:obj(r.best),lvl:Math.max(1,Math.floor(+r.lvl||1)),st:Math.max(0,Math.floor(+r.streak||0))});if(players.length>=6)break}
+  const multi=players.length>1;
+  const row=(label,vals,cls)=>{const mx=Math.max(...vals);return `<tr class="${cls||""}"><td>${label}</td>${vals.map(v=>`<td class="${multi&&v===mx&&v>0?"lead":""}">${v||"—"}</td>`).join("")}</tr>`};
+  const body=GAMES.map(g=>row(g.name,players.map(p=>Math.max(0,Math.floor(+p.best[g.id]||0))))).join("")+
+    row("Уровень",players.map(p=>p.lvl),"sum")+row("Серия дней",players.map(p=>p.st),"sum");
+  const note=board.state==="loading"?"Загружаю рекорды…":board.state==="off"?"Общая таблица сейчас недоступна. Прогресс сохраняется на этом телефоне и отправится, когда связь появится.":
+    multi?"Зелёным — лучший результат в игре.":myName?"Когда брат впишет своё имя и сыграет, его рекорды появятся рядом с твоими.":"Впиши имя — тогда брат увидит твои рекорды, а прогресс будет и на других устройствах.";
+  $("#boardT").innerHTML=`<div class="scroll"><table class="tbl"><thead><tr><th>Игра</th>${players.map(p=>`<th>${esc(p.me?"Ты":p.name)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div><p class="note">${note}</p>`;
+}
+$("#hub").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(b)openGame(b.dataset.g)});
+
+/* ---------- движок игры ---------- */
+let G=null;
+const PAD=`<div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="k" data-k="${n}">${n}</button>`).join("")}<button class="k" data-k="del" aria-label="Стереть">⌫</button><button class="k" data-k="0">0</button><button class="k okk" data-k="ok">OK</button></div>`;
+const body=h=>{$("#pBody").innerHTML=`<div class="pin">${h}</div>`;$("#pBody").scrollTop=0};
+const ctl=h=>{$("#pCtl").innerHTML=h};
+const padOn=()=>ctl(PAD),padOff=()=>ctl(PAD.replace('class="pad"','class="pad off"'));
+const setStat=h=>{$("#pStat").innerHTML=h};
+const setScore=v=>{$("#pScore").textContent=v};
+const setBar=f=>{const b=$("#tbar");if(f==null){b.style.visibility="hidden"}else{b.style.visibility="visible";$("#tFill").style.width=Math.max(0,Math.min(1,f))*100+"%"}};
+const lives=n=>`<span class="lives">${"●".repeat(Math.max(0,n))}<i>${"●".repeat(Math.max(0,3-n))}</i></span>`;
+function flash(k){const p=$("#play");p.classList.remove("ok","bad");void p.offsetWidth;p.classList.add(k);clearTimeout(flash.t);flash.t=setTimeout(()=>p.classList.remove(k),380)}
+function later(f,ms){const g=G;if(!g)return;g.t.push(setTimeout(()=>{if(G===g&&!g.done)f()},ms))}
+function popIn(el,txt){el.textContent=txt;el.classList.remove("pop");void el.offsetWidth;el.classList.add("pop")}
+function hint(cls,html){const h=$("#hint");if(h){h.className="hint "+cls;h.innerHTML=html}}
+function numInput(g,check,autoLen){
+  g.inp="";const show=()=>{const a=$("#ans");if(a)a.textContent=g.inp};show();
+  g.keys=k=>{if(g.lock||g.done)return;
+    if(k==="ok"){if(g.inp!=="")check(g.inp);return}
+    if(k==="del")g.inp=g.inp.slice(0,-1);else if(/^\d$/.test(k)&&g.inp.length<16)g.inp+=k;else return;
+    show();const L=autoLen&&autoLen();if(L&&g.inp.length>=L)check(g.inp)};
+}
+function runClock(sec,onEnd){const g=G,t0=performance.now();
+  g.iv=setInterval(()=>{if(G!==g||g.done){clearInterval(g.iv);return}
+    const left=sec-(performance.now()-t0)/1000;setBar(left/sec);g.clock=`${Math.max(0,Math.ceil(left))} с`;if(g.statFn)g.statFn();
+    if(left<=0){clearInterval(g.iv);onEnd()}},100)}
+function openGame(id){
+  if(!GM[id])return;
+  if(G){G.done=true;G.t.forEach(clearTimeout);clearInterval(G.iv)}
+  G={id,score:0,t:[],lock:false,done:false,keys:null,pick:null,act:null,cur:null};
+  document.documentElement.style.setProperty("--acc",CATS[GM[id].cat].c);
+  $("#hub").hidden=true;$("#play").hidden=false;
+  $("#pTitle").textContent=GM[id].name;setScore(0);setStat("");setBar(null);ctl("");
+  IMPL[id](G);
+}
+function quitGame(){
+  if(G){G.done=true;G.t.forEach(clearTimeout);clearInterval(G.iv);G=null}
+  document.documentElement.style.removeProperty("--acc");
+  $("#play").hidden=true;$("#hub").hidden=false;renderHub();window.scrollTo(0,0);
+}
+function finish(score){
+  const g=G;if(!g||g.done)return;g.done=true;g.keys=null;g.pick=null;g.act=null;g.t.forEach(clearTimeout);clearInterval(g.iv);
+  setBar(null);setStat("");setScore(score);
+  const def=GM[g.id],r=record(g.id,score),set=dailySet(today()),p=playedToday();
+  const daily=r.dailyNow?`<div class="badge">Тренировка дня выполнена · серия ${streak()} ${pl(streak(),"день","дня","дней")}</div>`:
+    (set.includes(g.id)&&!S.done[today()]?`<div class="rrow"><span>Тренировка дня</span><b>${set.filter(x=>p.includes(x)).length}/3</b></div>`:"");
+  body(`<div class="res"><div class="hint">Результат</div><div class="res-v">${score}</div><div class="res-u">${unitOf(def,score)}</div>
+  ${r.isBest?'<div class="badge">Новый рекорд!</div>':""}
+  <div class="rrow"><span>Рекорд</span><b>${S.best[g.id]||0}</b></div>
+  <div class="rrow"><span>Опыт</span><b>+${r.xp}</b></div>
+  ${r.lvlUp?`<div class="rrow"><span>Новый уровень</span><b>${r.newLvl} · ${rank(r.newLvl)}</b></div>`:""}
+  ${daily}
+  <div class="tip"><b>Совет</b>${esc(pick(TIPS[g.id]))}</div></div>`);
+  ctl(`<div class="row2"><button class="btn" data-a="hub">В хаб</button><button class="btn pri" data-a="again">Ещё раз</button></div>`);
+}
+function act(a){if(a==="hub")return quitGame();if(a==="again"&&G)return openGame(G.id);const f=G&&G.act&&G.act[a];if(f){G.act=null;f()}}
+$("#back").addEventListener("click",quitGame);
+$("#pCtl").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!G||b.disabled)return;
+  if(b.dataset.k){G.keys&&G.keys(b.dataset.k)}else if(b.dataset.o!=null){G.pick&&G.pick(+b.dataset.o)}else if(b.dataset.a){act(b.dataset.a)}});
+document.addEventListener("keydown",e=>{if(!G||$("#play").hidden)return;
+  if(e.key==="Escape"){quitGame();return}
+  if(e.key==="Enter"&&G.act&&G.act.next&&$('[data-a="next"]')){e.preventDefault();act("next");return}
+  if(G.keys){const k=/^\d$/.test(e.key)?e.key:e.key==="Backspace"?"del":e.key==="Enter"?"ok":null;if(k){e.preventDefault();G.keys(k)}return}
+  if(G.pick){const m={"1":0,"2":1,"3":2,"4":3,ArrowLeft:0,ArrowRight:1};const n=Array.isArray(G.cur)?2:(G.cur&&G.cur.opts?G.cur.opts.length:0);
+    if(e.key in m&&m[e.key]<n){e.preventDefault();G.pick(m[e.key])}}});
+
+/* ---------- генераторы ---------- */
+function genArith(L){
+  let a,b,op,q,ans;
+  const pm=(lo1,hi1,lo2,hi2)=>{op=pick(["+","−"]);a=R(lo1,hi1);b=R(lo2,hi2);if(op==="−"&&b>a)[a,b]=[b,a]};
+  if(L===1)pm(2,20,2,20);
+  else if(L===2){if(Math.random()<.4){op="×";a=R(2,9);b=R(2,9)}else pm(11,60,5,39)}
+  else if(L===3){const t=R(0,3);if(t===0){op="×";a=R(3,12);b=R(3,12)}else if(t===1){op="÷";b=R(2,9);a=b*R(2,12)}else pm(25,99,12,89)}
+  else if(L===4){const t=R(0,3);if(t===0){op="×";a=R(12,49);b=R(3,9)}else if(t===1){op="÷";b=R(3,9);a=b*R(12,40)}else pm(120,690,45,380)}
+  else{const t=R(0,4),hard=L>=6;
+    if(t===0){op="×";a=R(11,hard?39:25);b=R(11,hard?25:19)}
+    else if(t===1){op="÷";b=R(6,hard?19:15);a=b*R(11,30)}
+    else if(t===2){const p=pick(hard?[15,30,35,40,45,75]:[5,10,15,20,25,50]),n=20*R(3,40);q=`${p}% от ${n}`;ans=n*p/100}
+    else if(t===3){a=R(11,hard?35:25);q=`${a}²`;ans=a*a}
+    else{const x=R(25,99),y=R(25,99),z=R(25,99);q=`${x} + ${y} + ${z}`;ans=x+y+z}}
+  if(q==null){q=`${a} ${op} ${b}`;ans=op==="+"?a+b:op==="−"?a-b:op==="×"?a*b:a/b}
+  return {q,a:ans};
+}
+function genChain(n){
+  const start=R(2,12);let cur=start;const steps=[];
+  for(let i=0;i<n;i++){
+    const k=R(2,9),o=[];
+    if(cur<=70)o.push(["+",k]);
+    if(cur-k>=0)o.push(["−",k],["−",k]);
+    if(cur>=2&&cur*2<=60)o.push(["×",2]);
+    if(cur>=2&&cur*3<=45)o.push(["×",3]);
+    if(cur%2===0&&cur>=6)o.push(["÷",2]);
+    if(cur%3===0&&cur>=9)o.push(["÷",3]);
+    if(!o.length)o.push(["+",k]);
+    const prev=steps[steps.length-1];let ch=pick(o);if(prev&&ch[0]===prev[0]&&o.length>1)ch=pick(o);
+    const [op,v]=ch;cur=op==="+"?cur+v:op==="−"?cur-v:op==="×"?cur*v:cur/v;steps.push([op,v,cur]);
+  }
+  return {start,steps,ans:cur};
+}
+const LIFE=[
+ ()=>{const a=pick([2,3,4,5]),per=pick([10,12,15,20,25,30]),x=a*per,b=pick([3,4,6,7,8,9,10,12].filter(v=>v!==a));
+   return {q:`На ${a} ${pl(a,"стакан","стакана","стаканов")} нужно ${x} г сиропа. Сколько грамм нужно на ${b} ${pl(b,"стакан","стакана","стаканов")}?`,a:per*b,s:`${x} ÷ ${a} = ${per} г на стакан, × ${b} = ${per*b} г`}},
+ ()=>{const p=100*R(8,45),d=pick([5,10,15,20,25,30,50]),off=p*d/100;
+   return {q:`Чай стоит ${fmt(p)} ₸, скидка ${d}%. Сколько он стоит со скидкой?`,a:p-off,s:`${d}% от ${fmt(p)} = ${fmt(off)}; ${fmt(p)} − ${fmt(off)} = ${fmt(p-off)} ₸`}},
+ ()=>{const d=pick([5,10,15,20,25,30,40,50,75]),n=20*R(3,60);
+   return {q:`Сколько будет ${d}% от ${fmt(n)}?`,a:n*d/100,s:`${fmt(n)} ÷ 100 × ${d} = ${fmt(n*d/100)}`}},
+ ()=>{const k=R(2,4),p=10*R(89,249),t=k*p,B=[5000,10000,20000].find(v=>v>t);
+   return {q:`Ты купил ${k} ${pl(k,"напиток","напитка","напитков")} по ${fmt(p)} ₸ и дал ${fmt(B)} ₸. Какая сдача?`,a:B-t,s:`${k} × ${fmt(p)} = ${fmt(t)}; ${fmt(B)} − ${fmt(t)} = ${fmt(B-t)} ₸`}},
+ ()=>{const n=R(3,6),per=50*R(30,120),T=n*per;
+   return {q:`Счёт ${fmt(T)} ₸ делите поровну на ${n} человек. Сколько платит каждый?`,a:per,s:`${fmt(T)} ÷ ${n} = ${fmt(per)} ₸`}},
+ ()=>{let v,m;do{v=pick([60,72,80,90,120]);m=pick([15,20,30,40,45])}while(v*m%60);
+   return {q:`Машина едет со скоростью ${v} км/ч. Сколько км она проедет за ${m} минут?`,a:v*m/60,s:`${m} мин — это ${m}/60 часа: ${v} × ${m} ÷ 60 = ${v*m/60} км`}},
+ ()=>{const a=pick([2,3,4]),per=pick([15,18,20,24,25,30]),b=pick([5,6,7,8,9,10]);
+   return {q:`${a} бариста делают ${a*per} напитков за час. Сколько напитков за час сделают ${b} бариста, если работают так же?`,a:per*b,s:`${a*per} ÷ ${a} = ${per} на одного, × ${b} = ${per*b}`}},
+ ()=>{const c=100*R(3,9),m=pick([50,100,150,200]),up=c*m/100;
+   return {q:`Себестоимость напитка ${fmt(c)} ₸, наценка ${m}%. Какая будет цена?`,a:c+up,s:`${m}% от ${fmt(c)} = ${fmt(up)}; ${fmt(c)} + ${fmt(up)} = ${fmt(c+up)} ₸`}},
+ ()=>{const [x,y]=pick([[3,2],[2,1],[3,1],[4,1],[5,3]]),part=10*R(3,12),T=(x+y)*part;
+   return {q:`Чай и молоко смешивают в пропорции ${x}:${y}. Всего ${T} мл. Сколько здесь мл чая?`,a:x*part,s:`${x} + ${y} = ${x+y} частей; ${T} ÷ ${x+y} = ${part} мл на часть, × ${x} = ${x*part} мл`}},
+ ()=>{const g=pick([200,250,500]),p=10*R(40,160),k=1000/g;
+   return {q:`Пачка ${g} г стоит ${fmt(p)} ₸. Сколько стоит 1 кг?`,a:p*k,s:`В 1 кг ${k} ${pl(k,"пачка","пачки","пачек")}: ${fmt(p)} × ${k} = ${fmt(p*k)} ₸`}},
+ ()=>{const a=20*R(2,15),r=pick([5,10,15,20,25,50]),b=a+a*r/100;
+   return {q:`Вчера было ${a} гостей, сегодня ${b}. На сколько процентов стало больше?`,a:r,s:`Прибавилось ${b-a}; ${b-a} ÷ ${a} × 100 = ${r}%`}},
+ ()=>{const h1=R(8,13),m1=5*R(0,11),dur=5*R(9,40),t2=h1*60+m1+dur,h2=Math.floor(t2/60),m2=t2%60;
+   return {q:`Сколько минут проходит с ${h1}:${pad2(m1)} до ${h2}:${pad2(m2)}?`,a:dur,s:`Это ${Math.floor(dur/60)} ч ${dur%60} мин = ${dur} мин`}},
+ ()=>{const h=R(1,4),m=R(5,55);
+   return {q:`Сколько минут в ${h} ч ${m} мин?`,a:h*60+m,s:`${h} × 60 + ${m} = ${h*60+m}`}}
+];
+const ar=(f,rule,n=5)=>{const terms=[];for(let i=0;i<n;i++)terms.push(f(i));return {terms,ans:f(n),rule}};
+const SEQ=[
+ {t:1,f:()=>{const a=R(1,20),d=R(2,9);return ar(i=>a+d*i,`каждый раз +${d}`)}},
+ {t:1,f:()=>{const a=R(60,99),d=R(3,9);return ar(i=>a-d*i,`каждый раз −${d}`)}},
+ {t:1,f:()=>{const a=R(1,5);return ar(i=>a*2**i,"каждое число × 2")}},
+ {t:2,f:()=>{const a=R(1,3);return ar(i=>a*3**i,"каждое число × 3")}},
+ {t:2,f:()=>{const s=R(1,7);return ar(i=>(s+i)**2,`квадраты: ${s}², ${s+1}², ${s+2}²…`)}},
+ {t:2,f:()=>{const a=R(1,15),s=R(1,3);return ar(i=>a+s*i*(i+1)/2,`разница растёт: +${s}, +${2*s}, +${3*s}…`)}},
+ {t:2,f:()=>{const u=R(5,9),dn=R(2,u-2),a=R(5,20);return ar(i=>a+Math.ceil(i/2)*u-Math.floor(i/2)*dn,`по очереди +${u} и −${dn}`,6)}},
+ {t:3,f:()=>{const t=[R(1,4),R(2,5)];while(t.length<7)t.push(t[t.length-1]+t[t.length-2]);return {terms:t.slice(0,6),ans:t[6],rule:"каждое число — сумма двух предыдущих"}}},
+ {t:3,f:()=>{const t=[R(1,4)];while(t.length<6)t.push(t[t.length-1]*2+1);return {terms:t.slice(0,5),ans:t[5],rule:"каждое число × 2 и + 1"}}},
+ {t:3,f:()=>{const a=R(1,9),d=R(2,5),b=R(30,60),e=R(2,6);return ar(i=>i%2?b-e*((i-1)/2):a+d*(i/2),`два ряда вперемешку: один +${d}, другой −${e}`,7)}},
+ {t:3,f:()=>{const a=R(1,9),s=R(1,3);return ar(i=>a+s*(2**i-1),`разница удваивается: +${s}, +${2*s}, +${4*s}…`)}},
+ {t:4,f:()=>{const s=R(1,3);return ar(i=>(s+i)**3,`кубы: ${s}³, ${s+1}³, ${s+2}³…`)}},
+ {t:4,f:()=>{const P=[2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53];const o=R(0,6);return {terms:P.slice(o,o+5),ans:P[o+5],rule:"простые числа — делятся только на 1 и на себя"}}},
+ {t:4,f:()=>{const t=[R(1,3)];while(t.length<6)t.push(t[t.length-1]*3-1);return {terms:t.slice(0,5),ans:t[5],rule:"каждое число × 3 и − 1"}}},
+ {t:4,f:()=>{const s=R(2,6);return ar(i=>(s+i)**2+1,`квадрат числа + 1: ${s}²+1, ${s+1}²+1…`)}},
+ {t:4,f:()=>{const t=[R(1,5)];for(let i=1;i<7;i++)t.push(i%2?t[i-1]*2:t[i-1]+3);return {terms:t.slice(0,6),ans:t[6],rule:"по очереди × 2 и + 3"}}}
+];
+function genSeq(tier){const cur=SEQ.filter(s=>s.t===tier),low=SEQ.filter(s=>s.t<tier);return pick(low.length&&Math.random()<.3?low:cur).f()}
+function genEst(L){
+  const [lo,hi]=L<3?[8,18]:L<6?[4,10]:[2,6];
+  const near=v=>{let c=Math.round(v*(1+(Math.random()<.5?-1:1)*R(lo,hi)/100));if(c===v)c+=1;return c};
+  const t=pick(["mn","mm","pn","ff","sq","dn"]);let A,B;
+  if(t==="mn"){const a=R(12,49),b=R(3,19),v=a*b,c=near(v);A={t:`${a} × ${b}`,v};B={t:fmt(c),v:c}}
+  else if(t==="mm"){const a=R(11,39),b=R(4,19);let c,d;do{c=Math.max(2,a+R(-4,4));d=Math.max(2,Math.round(a*b/c)+R(-1,1))}while(c*d===a*b);A={t:`${a} × ${b}`,v:a*b};B={t:`${c} × ${d}`,v:c*d}}
+  else if(t==="pn"){const p=pick([15,20,25,30,40,60,75]),n=20*R(6,50),v=n*p/100,c=near(v);A={t:`${p}% от ${fmt(n)}`,v};B={t:fmt(c),v:c}}
+  else if(t==="ff"){const lim=L<3?.3:.12;let a,b,c,d;do{b=R(3,12);a=R(1,b-1);d=R(3,12);c=R(1,d-1)}while(a*d===b*c||Math.abs(a/b-c/d)>lim);A={t:`${a}/${b}`,v:a/b};B={t:`${c}/${d}`,v:c/d}}
+  else if(t==="sq"){const a=R(11,29),v=a*a;let b,c;do{b=Math.max(2,a+R(-5,5));c=Math.max(2,Math.round(v/b)+R(-2,2))}while(b*c===v);A={t:`${a}²`,v};B={t:`${b} × ${c}`,v:b*c}}
+  else{const b=R(3,9),q=R(40,400),c=near(q);A={t:`${fmt(b*q)} ÷ ${b}`,v:q};B={t:fmt(c),v:c}}
+  return Math.random()<.5?[A,B]:[B,A];
+}
+const showV=v=>Number.isInteger(v)?fmt(v):v.toFixed(3).replace(".",",");
+
+/* ---------- игры ---------- */
+const IMPL={};
+IMPL.sprint=g=>{
+  g.L=1;g.run=0;g.maxL=1;
+  g.statFn=()=>setStat(`ур. ${g.L} · ${g.clock||"60 с"}`);g.statFn();
+  body(`<div class="hint">Ответ проверяется сам, как только наберёшь нужное число цифр</div><div class="q" id="q"></div><div class="ans" id="ans"></div><div class="hint" id="hint"></div>`);
+  padOn();
+  const next=()=>{g.cur=genArith(g.L);$("#q").textContent=g.cur.q+" =";g.inp="";$("#ans").textContent="";g.lock=false;g.statFn()};
+  numInput(g,v=>{
+    if(+v===g.cur.a){g.score+=g.L;g.run++;if(g.run>=3&&g.L<6){g.L++;g.run=0;g.maxL=Math.max(g.maxL,g.L)}setScore(g.score);flash("ok");hint("good","");next()}
+    else{g.run=0;if(g.L>1)g.L--;g.lock=true;flash("bad");hint("err",`${esc(g.cur.q)} = <b>${g.cur.a}</b>`);later(()=>{hint("","");next()},1000)}
+  },()=>String(g.cur.a).length);
+  next();runClock(60,()=>finish(g.score));
+};
+IMPL.chain=g=>{
+  g.n=3;g.lives=3;g.best=0;
+  const stat=()=>setStat(`${lives(g.lives)} длина ${g.n}`);
+  const round=()=>{
+    g.lock=true;stat();const c=genChain(g.n);g.cur=c;
+    body(`<div class="hint">Держи в голове только результат</div><div class="big" id="big"></div><div class="hint" id="sub"></div>`);padOff();
+    const big=$("#big"),sub=$("#sub"),ms=Math.max(950,1700-g.n*60);let i=-1;
+    popIn(big,String(c.start));sub.textContent="начни с этого числа";
+    const step=()=>{i++;if(i<c.steps.length){big.textContent="";later(()=>{const [op,k]=c.steps[i];popIn(big,`${op} ${k}`);sub.textContent=`шаг ${i+1} из ${c.steps.length}`;later(step,ms)},200)}else ask()};
+    later(step,ms+300);
+  };
+  const ask=()=>{body(`<div class="hint">Сколько получилось?</div><div class="ans" id="ans"></div><div class="hint" id="hint"></div>`);padOn();g.lock=false;numInput(g,v=>check(+v))};
+  const check=v=>{g.lock=true;
+    if(v===g.cur.ans){g.best=Math.max(g.best,g.n);setScore(g.best);flash("ok");hint("good",`Верно! Следующая цепочка длиннее`);g.n++;later(round,900)}
+    else{g.lives--;flash("bad");stat();const tr=`${g.cur.start} → `+g.cur.steps.map(([o,k,r])=>`${o}${k} = ${r}`).join(" → ");
+      hint("err",`Правильно: <b>${g.cur.ans}</b><br><span class="trace">${tr}</span>`);
+      if(g.lives<=0){ctl(`<button class="btn pri" data-a="next">Итоги</button>`);g.act={next:()=>finish(g.best)}}
+      else{ctl(`<button class="btn pri" data-a="next">Дальше</button>`);g.act={next:round}}}
+  };
+  round();
+};
+IMPL.span=g=>{
+  g.n=4;g.lives=3;g.best=0;
+  const stat=()=>setStat(`${lives(g.lives)} цифр ${g.n}`);
+  const round=()=>{
+    g.lock=true;stat();let ds="";for(let i=0;i<g.n;i++){let d;do{d=R(0,9)}while(ds&&+ds[ds.length-1]===d);ds+=d}g.cur=ds;
+    body(`<div class="hint">Запомни цифры по порядку</div><div class="big" id="big"></div><div class="hint" id="sub"></div>`);padOff();
+    let i=-1;const step=()=>{i++;const big=$("#big");if(!big)return;
+      if(i<ds.length){popIn(big,ds[i]);$("#sub").textContent=`${i+1} из ${ds.length}`;later(()=>{big.textContent="";later(step,220)},680)}else ask()};
+    later(step,700);
+  };
+  const ask=()=>{body(`<div class="hint">Введи все ${g.n} ${pl(g.n,"цифру","цифры","цифр")} по порядку</div><div class="ans" id="ans"></div><div class="hint" id="hint"></div>`);padOn();g.lock=false;numInput(g,v=>check(v),()=>g.n)};
+  const check=v=>{g.lock=true;
+    if(v===g.cur){g.best=Math.max(g.best,g.n);setScore(g.best);flash("ok");hint("good","Верно! Добавляю цифру");g.n++;later(round,900)}
+    else{g.lives--;flash("bad");stat();hint("err",`Было: <b>${g.cur.split("").join(" ")}</b>`);
+      if(g.lives<=0){ctl(`<button class="btn pri" data-a="next">Итоги</button>`);g.act={next:()=>finish(g.best)}}
+      else{ctl(`<button class="btn pri" data-a="next">Дальше</button>`);g.act={next:round}}}
+  };
+  round();
+};
+IMPL.life=g=>{
+  const list=shuffle(LIFE).slice(0,10);g.i=0;
+  const q=()=>{if(g.i>=list.length)return finish(g.score);
+    const p=list[g.i]();g.cur=p;g.t0=performance.now();setStat(`${g.i+1}/10`);setBar(g.i/10);
+    body(`<div class="qs">${esc(p.q)}</div><div class="ans" id="ans"></div><div class="hint" id="hint">Чем быстрее, тем больше очков</div>`);padOn();g.lock=false;numInput(g,v=>check(+v))};
+  const check=v=>{g.lock=true;const sec=(performance.now()-g.t0)/1000;g.i++;
+    if(v===g.cur.a){const pts=10+Math.max(0,10-Math.floor(sec/3));g.score+=pts;setScore(g.score);flash("ok");hint("good",`Верно, +${pts}`);later(q,800)}
+    else{flash("bad");hint("err",`Правильно: <b>${fmt(g.cur.a)}</b><br><span class="trace">${esc(g.cur.s)}</span>`);ctl(`<button class="btn pri" data-a="next">${g.i<list.length?"Дальше":"Итоги"}</button>`);g.act={next:q}}};
+  q();
+};
+IMPL.seq=g=>{
+  g.lives=3;
+  const q=()=>{setStat(lives(g.lives));const tier=Math.min(4,1+Math.floor(g.score/3)),s=genSeq(tier);g.cur=s;
+    body(`<div class="hint">Какое число следующее?</div><div class="seq">${s.terms.map(t=>`<span>${t}</span>`).join("")}<span class="qm">?</span></div><div class="ans" id="ans"></div><div class="hint" id="hint"></div>`);
+    padOn();g.lock=false;numInput(g,v=>check(+v))};
+  const check=v=>{g.lock=true;
+    if(v===g.cur.ans){g.score++;setScore(g.score);flash("ok");hint("good",`Верно: ${esc(g.cur.rule)}`);later(q,1000)}
+    else{g.lives--;flash("bad");setStat(lives(g.lives));hint("err",`Правильно: <b>${g.cur.ans}</b><br><span class="trace">${esc(g.cur.rule)}</span>`);
+      if(g.lives<=0){ctl(`<button class="btn pri" data-a="next">Итоги</button>`);g.act={next:()=>finish(g.score)}}
+      else{ctl(`<button class="btn pri" data-a="next">Дальше</button>`);g.act={next:q}}}};
+  q();
+};
+IMPL.est=g=>{
+  g.L=1;g.run=0;
+  g.statFn=()=>setStat(g.clock||"45 с");g.statFn();
+  body(`<div class="hint">Нажми на большее. Не считай точно — прикидывай</div><div class="q" style="font-size:clamp(26px,8vw,38px)">Что больше?</div><div class="hint" id="hint">Верно +1, ошибка −1</div>`);
+  const q=()=>{g.cur=genEst(g.L);ctl(`<div class="duel">${g.cur.map((x,i)=>`<button class="dc" data-o="${i}">${esc(x.t)}</button>`).join("")}</div>`);g.lock=false};
+  g.pick=i=>{if(g.lock||g.done)return;const p=g.cur;
+    if(p[i].v>p[1-i].v){g.score++;g.run++;if(g.run>=4){g.L++;g.run=0}flash("ok");hint("good","Верно");q()}
+    else{g.score=Math.max(0,g.score-1);g.run=0;flash("bad");hint("err",`${esc(p[0].t)} = <b>${showV(p[0].v)}</b> · ${esc(p[1].t)} = <b>${showV(p[1].v)}</b>`);g.lock=true;later(q,700)}
+    setScore(g.score)};
+  q();runClock(45,()=>finish(g.score));
+};
+function mcq(g,bank,key,count){
+  const seen=Array.isArray(S.seen[key])?S.seen[key].filter(i=>Number.isInteger(i)):[];
+  let avail=bank.map((_,i)=>i).filter(i=>!seen.includes(i));
+  if(avail.length<count){seen.length=0;avail=bank.map((_,i)=>i)}
+  S.seen[key]=seen;
+  const ids=shuffle(avail).slice(0,count);g.i=0;
+  const q=()=>{if(g.i>=ids.length)return finish(g.score);
+    const it=bank[ids[g.i]];setStat(`${g.i+1}/${count}`);setBar(g.i/count);
+    const opts=shuffle(it[2].map((t,j)=>({t,ok:j===0})));g.cur={opts,ex:it[3],id:ids[g.i]};
+    body(`<div class="qcat">${esc(it[0])}</div><div class="qtext">${esc(it[1])}</div><div class="expl" id="ex" hidden></div>`);
+    ctl(`<div class="opts">${opts.map((o,j)=>`<button class="opt" data-o="${j}">${esc(o.t)}</button>`).join("")}</div>`);g.lock=false};
+  g.pick=j=>{if(g.lock||g.done)return;g.lock=true;const o=g.cur.opts,bs=[...document.querySelectorAll("#pCtl .opt")];
+    bs.forEach((b,k)=>{b.disabled=true;if(o[k].ok)b.classList.add("right")});
+    if(o[j].ok){g.score++;setScore(g.score);flash("ok")}else{bs[j].classList.add("wrong");flash("bad")}
+    S.seen[key].push(g.cur.id);
+    const ex=$("#ex");ex.hidden=false;ex.innerHTML=`<b>${o[j].ok?"Верно.":"Не совсем."}</b> ${esc(g.cur.ex)}`;
+    $("#pCtl").insertAdjacentHTML("beforeend",`<button class="btn pri" data-a="next">${g.i+1<ids.length?"Дальше":"Итоги"}</button>`);
+    g.act={next:()=>{g.i++;q()}}};
+  q();
+}
+IMPL.quiz=g=>mcq(g,QUIZ,"quiz",10);
+IMPL.wit=g=>mcq(g,WIT,"wit",6);
+
+renderHub();
+initCloud();
+}
+</script>
+</body>
+</html>
