@@ -1,6 +1,6 @@
 # «Занято!» — откуда что
 
-Модели, квартира, свет, герои, текстуры и анимация сделаны для этой игры кодом (Blender и three.js), чужих моделей нет.
+Модели, квартира, вагон, клуб, двор, свет, герои, текстуры и анимация сделаны для этой игры кодом (Blender и three.js), чужих моделей нет.
 
 ## Код и шрифты
 - three.js 0.188 — MIT (`lib/three-LICENSE.txt`)
@@ -20,6 +20,13 @@
 - искра — BigKahuna360, https://freesound.org/s/160421/ ; разряд — JoelAudio, https://freesound.org/s/136542/ ; связка ключей — MaGs_007, https://freesound.org/s/349363/
 - одежда — Nox_Sound, https://freesound.org/s/555307/ ; кашель — jasonLON, https://freesound.org/s/125403/ ; док — Sheyvan, https://freesound.org/s/523612/
 - шаги, прыжки, удары, хлопки, пузыри — Kenney (CC0) и Pixabay
+
+### Новые карты (версия 2)
+- стук колёс — felix.blume, https://freesound.org/s/165845/ ; тоннель — felix.blume, https://freesound.org/s/168446/
+- визг тормозов: скрип шкафа, ускоренный вдвое — stijnjobse, https://freesound.org/s/103401/ ; дребезг тележки — timgormly, https://freesound.org/s/151269/
+- клавиатуры в клубе — DSPena, https://freesound.org/s/167155/ ; гул — chungus43A, https://freesound.org/s/721813/
+- гусь: одиночная ворона, пониженная — pepv, https://freesound.org/s/188287/ ; куры — eksaa, https://freesound.org/s/232495/ ; шаги по траве и листья — Ryding, https://freesound.org/s/94342/
+- сверчки — Vrymaa, https://freesound.org/s/734642/ ; ливень — jmbphilmes, https://freesound.org/s/200272/ ; гром — csengeri, https://freesound.org/s/434359/
 
 ## Голоса
 Реплики озвучены в ElevenLabs (elevenlabs.io), модель Eleven v4: Egor — Young & Energetic, EscobarRKZ, Andrey Permikin. Свои крики братья могут записать в меню «Голоса».

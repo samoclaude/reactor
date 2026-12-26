@@ -60,12 +60,12 @@ function robot(w, i, m, out) {
   if (m.dock) { if (b.bat > 0.8 || (k.s === 'held' && eta < 1.3 && b.bat > 0.35)) m.dock = false; }
   else if (b.bat < 0.24 + 0.1 * m.skill && !(k.s === 'held' && eta < 2.4)) m.dock = true; else if (b.bat < 0.6 && dockD < 1.6 && k.s !== 'held') m.dock = true;
   if (m.dock) { gx = MAP.dock.x; gz = MAP.dock.z; }
-  else if (k.s === 'bot') { let best = null, bd = -1; if (!m.flee || m.t - m.fleeAt > 1.2) { for (const s of MAP.keySpots) { const d = hyp(s.x - p.x, s.z - p.z) - hyp(s.x - b.x, s.z - b.z) * 0.4 + hyp(s.x, s.z + 1.2) * 0.3; if (d > bd) { bd = d; best = s; } } m.flee = best; m.fleeAt = m.t; } gx = m.flee.x; gz = m.flee.z; }
+  else if (k.s === 'bot') { let best = null, bd = -1; if (!m.flee || m.t - m.fleeAt > 1.2) { for (const s of MAP.keySpots) { const d = hyp(s.x - p.x, s.z - p.z) - hyp(s.x - b.x, s.z - b.z) * 0.4 + hyp(s.x - D.x, s.z - D.z) * 0.3; if (d > bd) { bd = d; best = s; } } m.flee = best; m.fleeAt = m.t; } gx = m.flee.x; gz = m.flee.z; }
   else if (w.parcel && hyp(w.parcel.x - b.x, w.parcel.z - b.z) < 5.5) { gx = w.parcel.x; gz = w.parcel.z; }
   else if (k.s === 'floor' && w.chokeCd <= 0 && hyp(k.x - b.x, k.z - b.z) / R.bot < hyp(k.x - p.x, k.z - p.z) / R.run + 0.15 && hyp(k.x - b.x, k.z - b.z) < 5 + 3 * m.skill) { gx = k.x; gz = k.z; }
   else if (k.s === 'held') { const f = dist > 3 ? 0.5 : 1; const lx = p.x + p.vx * 0.3, lz = p.z + p.vz * 0.3; if (dist > 3.2) { const c = Math.min(1, 1.9 / (pd || 1)); gx = D.x + (p.x - D.x) * c * f; gz = D.z + (p.z - D.z) * c * f; if (!free('robot', gx, gz)) { gx = lx; gz = lz; } } else { gx = lx; gz = lz; } }
   else if (dist < 2.6 + m.skill * 1.6 || p.knock) { gx = p.x + p.vx * 0.25; gz = p.z + p.vz * 0.25; }
-  else { let it = null; if (!me.item) for (const o of w.items) if (hyp(o.x - b.x, o.z - b.z) < 3.5) it = o; if (it) { gx = it.x; gz = it.z; } else if (k.s === 'floor') { gx = (k.x + D.x) / 2; gz = (k.z + D.z) / 2; if (!free('robot', gx, gz)) { gx = 0; gz = 0.4; } } else { gx = Math.sin(m.t * 0.9) * 1.6; gz = 0.2; } }
+  else { let it = null; if (!me.item) for (const o of w.items) if (hyp(o.x - b.x, o.z - b.z) < 3.5) it = o; if (it) { gx = it.x; gz = it.z; } else if (k.s === 'floor') { gx = (k.x + D.x) / 2; gz = (k.z + D.z) / 2; if (!free('robot', gx, gz)) { gx = MAP.guard.x; gz = MAP.guard.z; } } else { gx = MAP.guard.x + Math.sin(m.t * 0.9) * 1.2; gz = MAP.guard.z; } }
   const v = follow('robot', b, gx, gz, m); out.x = v.x; out.z = v.z;
   const vuln = p.stun <= 0 && p.inv <= 0.1; const los = sight('robot', b.x, b.z, p.x, p.z);
   // рывок: с упреждением, лучше в момент приземления

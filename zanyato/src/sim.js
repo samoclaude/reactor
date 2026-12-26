@@ -1,8 +1,8 @@
 // Правила игры «Занято!». Здесь нет ни графики, ни звука: только мир, который шагает по 1/60 секунды.
-import { MAP } from './map.js';
+import { MAP, useMap } from './map.js';
 import { path, free } from './nav.js';
 
-export const R = {
+const R0 = {
   target: 60,
   run: 4.55, runKey: 4.1, accel: 36, brake: 28, air: 8, jump: 5.25, grav: 17, rr: 0.27, jumpCd: 0.34,
   bot: 4.75, botAcc: 15, botR: 0.4, dash: 9.4, dashT: 0.32, dashCd: 2.5,
@@ -14,7 +14,18 @@ export const R = {
   itemEvery: 6.5, itemMax: 2,
   bonus: 5,
   tackle: 7.6, tackleT: 0.3, tackleCd: 1.3,
+  bounce: 0.3, evFirst: 15, evGap: 15, evRnd: 8, hold: 12,
 };
+export const R = { ...R0 };
+// Режимы: что меняется в правилах. Функция получает уже поправленные картой числа.
+export const MODES = {
+  classic: { name: 'Классика', sub: 'Кто первым насидит своё время' },
+  siege: { name: 'Штурм', sub: 'Продержись 12 секунд подряд. Три раза, и победа', siege: true },
+  chaos: { name: 'Дурдом', sub: 'Всё быстрее, предметы и случаи без передышки', R: r => ({ itemEvery: 2.3, itemMax: 4, evFirst: 4, evGap: 2.5, evRnd: 3, dashCd: r.dashCd * 0.6, run: r.run * 1.1, runKey: r.runKey * 1.12, bot: r.bot * 1.1, chokeCd: 3.5 }) },
+  night: { name: 'Ночь', sub: 'Света нет весь матч, только фонарики', night: true },
+  slip: { name: 'Скользко', sub: 'Полы помыли: заносит всех', R: r => ({ accel: 8.5, brake: 2.6, botAcc: r.botAcc * 0.42, bounce: Math.max(0.55, r.bounce) }) },
+};
+export function setRules(map, mode) { useMap(map); Object.assign(R, R0, MAP.R || {}); const m = MODES[mode] || MODES.classic; if (m.R) Object.assign(R, m.R(R)); return m; }
 export const ITEMS = ['slipper', 'tea', 'smoke', 'soap'];
 export const DT = 1 / 60;
 
@@ -27,15 +38,17 @@ function newPlayer(i) {
     st: { kick: 0, hit: 0, stomp: 0, sit: 0, best: 0, bonus: 0, key: 0, slip: 0, thrown: 0 } };
 }
 export function newMatch(seed, opts = {}) {
+  const mode = MODES[opts.mode] ? opts.mode : 'classic', M = setRules(opts.map || 'flat', mode);
   return {
-    seed, target: opts.target || R.target, t: 0, phase: 'count', pt: 0, turn: 0, sitter: -1, winner: -1,
+    map: MAP.id, mode, siege: !!M.siege, night: !!M.night, hold: R.hold,
+    seed, target: M.siege ? 3 : opts.target || R.target, t: 0, phase: 'count', pt: 0, turn: 0, sitter: -1, winner: -1,
     p: [newPlayer(0), newPlayer(1)],
     bot: { x: MAP.dock.x, z: MAP.dock.z, vx: 0, vz: 0, fx: 1, fz: 0, dash: 0, cd: 0, stun: 0, how: '', bat: 1, tea: 0, slow: false, charging: false, wall: 0 },
     key: { s: 'none', x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, t: 0, spot: -1 },
     choke: 0, chokeCd: 0,
     door: { open: true, prog: 0 },
     items: [], itemT: 4, nid: 1, fly: [], spots: [],
-    event: null, nextEvent: 15, lastEvent: '', parcel: null,
+    event: null, nextEvent: R.evFirst, lastEvent: '', parcel: null,
     ev: [], rnd: rng(seed), flags: Object.assign({ events: true, items: true }, opts.flags),
     remote: null, auth: true, route: null,
   };
@@ -86,7 +99,7 @@ export function stepRunner(w, p, inp, dt) {
   if (busy) { p.stun -= dt; if (p.stun <= 0) { p.stun = 0; p.inv = R.inv; p.how = ''; emit(w, 'up', { i: p.i }); } }
   let ix = inp.x || 0, iz = inp.z || 0; const m = Math.hypot(ix, iz); if (m > 1) { ix /= m; iz /= m; }
   const has = w.key.s === 'held';
-  let top = has && w.phase === 'play' ? R.runKey : R.run; if (p.jcd > 0.16) top *= 0.72; if (p.tea > 0) top *= 1.34; if (p.slow) top *= 0.42;
+  let top = has && w.phase === 'play' ? R.runKey : R.run; if (MAP.zones && p.ground && p.y < 0.1) for (const q of MAP.zones) if (p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1) top *= q.k; if (p.jcd > 0.16) top *= 0.72; if (p.tea > 0) top *= 1.34; if (p.slow) top *= 0.42;
   if (!busy && p.tk <= 0) {
     const tx = ix * top, tz = iz * top; const a = (p.ground ? (m > 0.05 ? R.accel : R.brake) : R.air * (m > 0.05 ? 1 : 0.2)) * dt;
     let dx = tx - p.vx, dz = tz - p.vz; const d = Math.hypot(dx, dz); if (d > a) { dx *= a / d; dz *= a / d; } p.vx += dx; p.vz += dz;
@@ -96,7 +109,7 @@ export function stepRunner(w, p, inp, dt) {
       else if (p.ground && p.jcd <= 0) { p.vy = R.jump; p.ground = false; p.y += 0.001; emit(w, 'jump', { i: p.i }); }
     }
   } else if (busy && p.ground) { const k = Math.exp(-5 * dt); p.vx *= k; p.vz *= k; }
-  p.x += p.vx * dt; p.z += p.vz * dt;
+  p.x += p.vx * dt; p.z += p.vz * dt; if (w.phase === 'play' && p.ground) { const pl = pull(w); if (pl) p.x += pl * (busy ? 4.6 : 3.7) * dt; }
   collide(w, p, R.rr, 'run', p.y);
   const g = groundAt(p.x, p.z, p.y);
   if (p.ground) { if (p.y > g + 0.02) { p.ground = false; } else p.y = g; }
@@ -121,13 +134,13 @@ export function stepBot(w, b, inp, dt) {
     const v = Math.hypot(b.vx, b.vz); if (v > 0.5) { const k = 1 - Math.exp(-14 * dt); b.fx += (b.vx / v - b.fx) * k; b.fz += (b.vz / v - b.fz) * k; const f = Math.hypot(b.fx, b.fz) || 1; b.fx /= f; b.fz /= f; }
     b.bat = Math.max(0, b.bat - dt * (R.batIdle + R.batRun * Math.min(1, v / R.bot)));
   }
-  const was = Math.hypot(b.vx, b.vz), ox = b.vx, oz = b.vz;
+  const pl = pull(w); if (pl) { b.vx += pl * 26 * dt; b.vz *= Math.exp(-3 * dt); } const was = Math.hypot(b.vx, b.vz), ox = b.vx, oz = b.vz;
   b.x += b.vx * dt; b.z += b.vz * dt;
   const hit = collide(w, b, R.botR, 'bot', 0);
   if (hit > 1.6 && b.wall <= 0) {
     b.wall = 0.2; emit(w, 'wall', { v: hit });
     if (b.dash > 0 && hit > 5.5) { b.dash = 0; b.stun = 0.55; b.how = 'bonk'; b.vx = -ox * 0.25; b.vz = -oz * 0.25; emit(w, 'bonk'); }
-    else { b.vx += (b.vx - ox) * 0.3; b.vz += (b.vz - oz) * 0.3; }
+    else { b.vx += (b.vx - ox) * R.bounce; b.vz += (b.vz - oz) * R.bounce; }
   }
   const dd = Math.hypot(b.x - MAP.dock.x, b.z - MAP.dock.z), ch = dd < 0.55 && b.stun <= 0 && b.bat < (b.charging ? 1 : 0.93);
   if (ch) { b.bat = Math.min(1, b.bat + R.batCharge * dt); if (!b.charging) emit(w, 'charge'); if (b.bat >= 1) emit(w, 'full'); } b.charging = ch;
@@ -146,8 +159,9 @@ export function stunBot(w, sec, how) { const b = w.bot; b.stun = sec; b.how = ho
 function spit(w, forced) { const b = w.bot; const a = w.rnd() * 6.283; w.choke = 0; w.chokeCd = R.chokeCd; throwKey(w, b.x, 0.35, b.z, forced ? Math.cos(a) : -b.fx, forced ? Math.sin(a) : -b.fz); emit(w, 'spit'); }
 
 function spawnKey(w) {
-  const p = w.p[1 - w.sitter]; const L = MAP.keySpots.map((s, i) => ({ s, i, d: Math.hypot(s.x - p.x, s.z - p.z), dd: Math.hypot(s.x, s.z + 1.2) })).filter(o => o.i !== w.key.spot && o.d > (w.turn === 1 ? 2.2 : R.keyFar));
-  if (w.turn === 1) { L.sort((a, b) => a.d - b.d); L.length = 4; }          // первая посиделка короче: сел первым — ещё не победил
+  const p = w.p[1 - w.sitter]; const L = MAP.keySpots.map((s, i) => ({ s, i, d: Math.hypot(s.x - p.x, s.z - p.z) })).filter(o => o.i !== w.key.spot && o.d > (w.turn === 1 ? 2.2 : R.keyFar));
+  if (!L.length) L.push({ s: MAP.keySpots[0], i: 0, d: 9 });
+  if (w.turn === 1) { L.sort((a, b) => a.d - b.d); L.length = Math.min(4, L.length); }          // первая посиделка короче: сел первым — ещё не победил
   const o = L[(w.rnd() * L.length) | 0]; const k = w.key; k.s = 'floor'; k.x = o.s.x; k.z = o.s.z; k.y = 0; k.vx = k.vz = k.vy = 0; k.t = 0; k.spot = o.i; emit(w, 'key', { x: k.x, z: k.z });
 }
 function stepKey(w, dt) {
@@ -225,16 +239,26 @@ function interact(w, dt) {
   if (w.flags.events) stepEvent(w, dt, p, b);
   return false;
 }
+// где и когда падают яблоки: считается из одного числа, поэтому у обоих телефонов одинаково
+let apA = -1, apL = []; export function apples(a) { if (a !== apA) { apA = a; const r = rng(a + 11); apL = []; for (let i = 0, n = 0; i < 46 && n < 400; n++) { const x = (r() - 0.5) * (MAP.W - 1.4), z = (r() - 0.5) * (MAP.D - 1.4); if (!free('robot', x, z)) continue; apL.push({ t: 1.5 + i * 0.125, x, z }); i++; } } return apL; }
+// тормозит поезд: всех, кто стоит на полу, тащит в одну сторону
+const BR0 = 0.95, BR1 = 2.15; export function pull(w) { const e = w.event; if (!e || e.type !== 'brake' || e.t < BR0 || e.t > BR1) return 0; return e.a * Math.min(1, (e.t - BR0) / 0.18, (BR1 - e.t) / 0.25); }
 function stepEvent(w, dt, p, b) {
   const e = w.event;
   if (!e) {
     w.nextEvent -= dt; if (w.nextEvent > 0) return;
-    const L = ['dark', 'quiet', 'parcel'].filter(x => x !== w.lastEvent); const type = L[(w.rnd() * L.length) | 0]; w.lastEvent = type; w.event = { type, t: 0, caught: [false, false] }; emit(w, 'event', { type });
+    const L = (MAP.events || ['dark', 'quiet', 'parcel']).filter(x => x !== w.lastEvent && !(w.night && x === 'dark')); const type = L[(w.rnd() * L.length) | 0]; w.lastEvent = type; w.event = { type, t: 0, a: type === 'brake' ? (w.rnd() < 0.5 ? -1 : 1) : (w.rnd() * 1e6) | 0, caught: [false, false] }; emit(w, 'event', { type, a: w.event.a });
     if (type === 'parcel') w.parcel = { x: MAP.parcel.x, z: MAP.parcel.z, t: 0 };
     return;
   }
   e.t += dt; let done = false;
   if (e.type === 'dark') done = e.t > 9;
+  else if (e.type === 'brake') done = e.t > 2.6;
+  else if (e.type === 'lag') done = e.t > 6;
+  else if (e.type === 'apples') {
+    for (const q of apples(e.a)) if (e.t >= q.t && e.t - dt < q.t) { emit(w, 'apple', { x: q.x, z: q.z }); if (p.stun <= 0 && p.inv <= 0 && Math.hypot(p.x - q.x, p.z - q.z) < 0.5) { fall(w, p, 0, 0, 'hit', 0, 2.4); emit(w, 'bonked', { i: p.i, x: p.x, z: p.z }); } if (b.stun <= 0 && Math.hypot(b.x - q.x, b.z - q.z) < 0.52) { stunBot(w, 1.3, 'bump'); b.vx *= 0.2; b.vz *= 0.2; emit(w, 'bonked', { i: -1, x: b.x, z: b.z }); } }
+    done = e.t > 7.6;
+  }
   else if (e.type === 'quiet') {
     if (e.t > 1.5 && e.t - dt <= 1.5) emit(w, 'listen');
     if (e.t > 1.62 && e.t < 3.0) {
@@ -244,19 +268,19 @@ function stepEvent(w, dt, p, b) {
     done = e.t > 3.1;
   } else if (e.type === 'parcel') {
     const q = w.parcel; if (q) { q.t += dt; let who = -1; if (q.t > 0.6) { if (p.stun <= 0 && Math.hypot(p.x - q.x, p.z - q.z) < 0.72) who = 1 - w.sitter; else if (b.stun <= 0 && Math.hypot(b.x - q.x, b.z - q.z) < 0.72) who = w.sitter; }
-      if (who >= 0) { const o = w.p[who]; o.score = Math.min(w.target - (who === w.sitter ? 0 : 1), o.score + R.bonus); o.st.bonus++; w.parcel = null; emit(w, 'bonus', { i: who, x: q.x, z: q.z }); } }
+      if (who >= 0) { const o = w.p[who]; if (w.siege) { const q2 = w.p[w.sitter]; q2.streak = Math.max(0, Math.min(w.hold - 0.5, q2.streak + (who === w.sitter ? R.bonus : -R.bonus))); } else o.score = Math.min(w.target - (who === w.sitter ? 0 : 1), o.score + R.bonus); o.st.bonus++; w.parcel = null; emit(w, 'bonus', { i: who, x: q.x, z: q.z }); } }
     done = !w.parcel || e.t > 12; if (done) w.parcel = null;
   }
-  if (done) { emit(w, 'eventend', { type: e.type }); w.event = null; w.nextEvent = 15 + w.rnd() * 8; }
+  if (done) { emit(w, 'eventend', { type: e.type }); w.event = null; w.nextEvent = R.evGap + w.rnd() * R.evRnd; }
 }
 
 /* ---------- кто сидит, кто бежит ---------- */
 export function setPhase(w, ph) { w.phase = ph; w.pt = 0; emit(w, 'phase', { ph }); }
-function clearRound(w) { w.key.s = 'none'; w.key.t = 0; w.choke = 0; w.chokeCd = 0; w.door.prog = 0; w.fly.length = 0; w.p[0].knock = w.p[1].knock = false; w.p[0].slow = w.p[1].slow = false; if (w.event && w.event.type !== 'dark') { w.event = null; w.parcel = null; w.nextEvent = Math.max(w.nextEvent, 8); } }
+function clearRound(w) { w.key.s = 'none'; w.key.t = 0; w.choke = 0; w.chokeCd = 0; w.door.prog = 0; w.fly.length = 0; w.p[0].knock = w.p[1].knock = false; w.p[0].slow = w.p[1].slow = false; if (w.event && w.event.type !== 'dark') { w.event = null; w.parcel = null; w.nextEvent = Math.max(w.nextEvent, Math.min(8, R.evFirst)); } }
 export function seat(w, i, from) {        // i садится; from — кого выгнали (или -1)
   w.turn++; w.sitter = i; const p = w.p[i]; p.streak = 0; p.vx = p.vz = p.vy = 0; p.y = 0; p.ground = true; p.stun = 0; p.inv = 0; p.tea = 0; p.tk = 0;
   clearRound(w); w.door.open = true;
-  if (from >= 0) { const q = w.p[from]; q.stun = 0; q.how = 'kicked'; q.x = MAP.seat.x; q.z = MAP.seat.z; q.vx = q.vz = q.vy = 0; q.tea = 0; const side = w.rnd() < 0.5 ? -1 : 1; q.lx = side * (0.5 + w.rnd() * 0.8); q.lz = 0.35 + w.rnd() * 0.5; p.st.kick++; w.route = path('robot', w.bot.x, w.bot.z, MAP.dock.x, MAP.dock.z).pts; }
+  if (from >= 0) { const q = w.p[from]; q.stun = 0; q.how = 'kicked'; q.x = MAP.seat.x; q.z = MAP.seat.z; q.vx = q.vz = q.vy = 0; q.tea = 0; const side = w.rnd() < 0.5 ? -1 : 1; q.lx = MAP.land.x + side * (0.5 + w.rnd() * 0.8); q.lz = MAP.land.z - 0.2 + w.rnd() * 0.5; if (!w.gave) p.st.kick++; w.route = path('robot', w.bot.x, w.bot.z, MAP.dock.x, MAP.dock.z).pts; }
   else w.route = null;
   w.bot.stun = 0; w.bot.how = ''; w.bot.dash = 0; w.bot.tea = 0; w.bot.slow = false; w.bot.vx = w.bot.vz = 0;
   setPhase(w, from >= 0 ? 'swap' : 'enter');
@@ -265,19 +289,21 @@ export const SWAP = 2.7, ENTER = 1.7;
 function cinematic(w, dt) {
   const swap = w.phase === 'swap', T = swap ? SWAP : ENTER, p = w.p[w.sitter], q = w.p[1 - w.sitter];
   if (swap) {
-    const u = clamp((w.pt - 0.12) / 0.75, 0, 1); q.x = MAP.seat.x * (1 - u) * (1 - u) + 2 * u * (1 - u) * 0.1 + q.lx * u * u; q.z = MAP.seat.z + (q.lz - MAP.seat.z) * u; q.y = Math.sin(u * Math.PI) * 1.25; if (u >= 1 && w.pt - dt < 0.87) emit(w, 'thump', { i: q.i });
+    const u = clamp((w.pt - 0.12) / 0.75, 0, 1); q.x = MAP.seat.x * (1 - u) * (1 - u) + 2 * u * (1 - u) * (MAP.door.x + 0.1) + q.lx * u * u; q.z = MAP.seat.z + (q.lz - MAP.seat.z) * u; q.y = Math.sin(u * Math.PI) * 1.25; if (u >= 1 && w.pt - dt < 0.87) emit(w, 'thump', { i: q.i });
     q.fx = 0; q.fz = 1;
     let left = 9.5 * dt; const b = w.bot; while (left > 0 && w.route && w.route.length) { const g = w.route[0], dx = g.x - b.x, dz = g.z - b.z, d = Math.hypot(dx, dz); if (d <= left) { b.x = g.x; b.z = g.z; left -= d; w.route.shift(); } else { b.x += dx / d * left; b.z += dz / d * left; b.fx = dx / d; b.fz = dz / d; left = 0; } }
     if (w.pt > 1.9) { b.x += (MAP.dock.x - b.x) * 0.2; b.z += (MAP.dock.z - b.z) * 0.2; }
   }
   const a = swap ? 0.35 : 0.05, v = clamp((w.pt - a) / 0.85, 0, 1); if (p.sx === undefined || w.pt <= dt * 1.5) { p.sx = p.x; p.sz = p.z; }
-  const e = v * v * (3 - 2 * v); const mx = 0, mz = -1.7; if (e < 0.5) { const f = e * 2; p.x = p.sx + (mx - p.sx) * f; p.z = p.sz + (mz - p.sz) * f; } else { const f = e * 2 - 1; p.x = mx + (MAP.seat.x - mx) * f; p.z = mz + (MAP.seat.z - mz) * f; }
+  const e = v * v * (3 - 2 * v); const mx = MAP.door.x, mz = MAP.door.z; if (e < 0.5) { const f = e * 2; p.x = p.sx + (mx - p.sx) * f; p.z = p.sz + (mz - p.sz) * f; } else { const f = e * 2 - 1; p.x = mx + (MAP.seat.x - mx) * f; p.z = mz + (MAP.seat.z - mz) * f; }
   if (w.pt > T - 0.75 && w.door.open) { w.door.open = false; emit(w, 'slam'); }
   if (w.pt >= T) { p.x = MAP.seat.x; p.z = MAP.seat.z; p.sx = undefined; w.bot.bat = 1; w.bot.x = MAP.dock.x; w.bot.z = MAP.dock.z; w.bot.vx = w.bot.vz = 0; w.bot.fx = 0.7; w.bot.fz = -0.7; if (swap) { q.x = q.lx; q.z = q.lz; q.y = 0; q.ground = true; q.how = ''; q.inv = 1.6; q.vx = q.vz = 0; } setPhase(w, 'play'); emit(w, 'go'); }
 }
 
+// «лагает»: руки отстают от рук на четверть секунды
+function lagged(w, inp) { const H = w.hist || (w.hist = []); H.push(inp.map(o => ({ x: o.x || 0, z: o.z || 0, a: !!o.a, b: !!o.b }))); if (H.length > 17) H.shift(); const e = w.event; if (!e || e.type !== 'lag' || e.t < 0.5) return inp; return H[0].map((o, i) => ({ ...o, b: inp[i].b })); }
 export function step(w, inp, dt = DT) {
-  w.t += dt; w.pt += dt;
+  w.t += dt; w.pt += dt; if (w.phase === 'play') inp = lagged(w, inp);
   if (w.phase === 'count') { if (w.pt >= 3) setPhase(w, 'race'); return; }
   if (w.phase === 'end') return;
   if (w.phase === 'race') {
@@ -298,8 +324,9 @@ export function step(w, inp, dt = DT) {
   if (w.remote !== 'runner') stepRunner(w, p, inp[1 - s], dt);
   if (w.remote !== 'bot') stepBot(w, w.bot, inp[s], dt);
   if (!w.auth) return;
-  stepKey(w, dt);
+  stepKey(w, dt); const pl = pull(w); if (pl) { if (w.key.s === 'floor') { w.key.x += pl * 2.6 * dt; collide(w, w.key, 0.24, 'key', 0); } for (const o of w.items) { const q = { x: o.x + pl * 2.2 * dt, z: o.z, vx: 0, vz: 0 }; collide(w, q, 0.24, 'key', 0); o.x = q.x; o.z = q.z; } }
   if (interact(w, dt)) { seat(w, 1 - s, s); return; }
-  const q = w.p[s], add = dt * rate(w); q.score += add; q.streak += add; q.st.sit += add; if (q.streak > q.st.best) q.st.best = q.streak;
+  const q = w.p[s], add = dt * rate(w); if (!w.siege) q.score += add; q.streak += add; q.st.sit += add; if (q.streak > q.st.best) q.st.best = q.streak;
+  if (w.siege && q.streak >= w.hold) { q.score++; q.st.held = (q.st.held || 0) + 1; emit(w, 'held', { i: s }); if (q.score < w.target) { w.gave = true; seat(w, 1 - s, s); w.gave = false; return; } }
   if (q.score >= w.target) { q.score = w.target; w.winner = s; w.door.open = true; setPhase(w, 'end'); }
 }

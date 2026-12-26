@@ -23,6 +23,7 @@ export class FX {
     // бумажный хвост
     this.tn = 26; const tg = new T.BufferGeometry(); this.tp = new Float32Array(this.tn * 2 * 3); const tnr = new Int8Array(this.tn * 2 * 3), tc = new Uint8Array(this.tn * 2 * 4).fill(250), ti = []; for (let i = 0; i < this.tn * 2; i++) tnr[i * 3 + 1] = 127; for (let i = 0; i < this.tn - 1; i++) ti.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); tg.setAttribute('position', new T.BufferAttribute(this.tp, 3).setUsage(T.DynamicDrawUsage)); tg.setAttribute('normal', new T.BufferAttribute(tnr, 3, true)); tg.setAttribute('acol', new T.BufferAttribute(tc, 4, true)); tg.setIndex(ti); this.trail = new T.Mesh(tg, dynMat({ side: T.DoubleSide })); this.trail.frustumCulled = false; this.trail.visible = false; scene.add(this.trail); this.th = []; this.tl = 0;
   }
+  wipe() { for (const p of this.P) p.l = 0; }
   add(o) { const p = this.P[this.k]; this.k = (this.k + 1) % N; Object.assign(p, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, d: 2, l: 1, m: 1, s: .3, s2: null, c: [1, 1, 1], al: 1, kind: 0, r: 0, vr: 0, fl: 0 }, o); p.m = p.l; }
   burst(n, f) { for (let i = 0; i < n; i++) this.add(f(i, i / n * 6.283, Math.random)); }
   dust(x, z, n = 6, v = 1.4, s = .26, y = .06) { this.burst(n, (i, a, r) => ({ x, y, z, vx: Math.cos(a + r()) * v * (.5 + r() * .7), vz: Math.sin(a + r()) * v * (.5 + r() * .7), vy: .5 + r() * .6, d: 4, l: .35 + r() * .25, s: s * (.6 + r() * .7), s2: s * 1.5, c: [.95, .9, .82], al: .5 })); }

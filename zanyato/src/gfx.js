@@ -1,6 +1,5 @@
 // Рендер: загрузка моделей, свет квартиры (запечён заранее) и шейдеры.
 import * as T from '../lib/three.js';
-import * as LP from '../data/light.js';
 
 export const MAXO = 12, MAXL = 4;
 // общие для всех материалов величины: тени-«шарики», живые огни, питание
@@ -11,7 +10,7 @@ export const shared = {
   uSp: { value: [new T.Vector3(0, -50, 0), new T.Vector3(0, -50, 0)] },
   uSd: { value: [new T.Vector3(0, 0, 1), new T.Vector3(0, 0, 1)] },
   uSc: { value: [new T.Vector3(), new T.Vector3()] },
-  uPow: { value: 1 }, uT: { value: 0 }, uExp: { value: 1.12 },
+  uPow: { value: 1 }, uT: { value: 0 }, uExp: { value: 1.12 }, uSun: { value: new T.Vector4(-.32, .9, .295, .62) }, // откуда падают живые тени и насколько они густые
 };
 const LIGHTS = /* glsl */`
 uniform vec3 uLp[${MAXL}]; uniform vec3 uLc[${MAXL}]; uniform vec3 uSp[2]; uniform vec3 uSd[2]; uniform vec3 uSc[2];
@@ -39,7 +38,7 @@ vU = auv;
 vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 const FLAT_F = /* glsl */`
 precision highp float; varying vec4 vC; varying vec2 vL; varying vec2 vU; varying vec3 vP; varying vec3 vN;
-uniform sampler2D map; uniform sampler2D lmA; uniform sampler2D lmB; uniform vec2 uS; uniform float uPow; uniform float uExp; uniform float uT; uniform vec4 uOcc[${MAXO}];
+uniform sampler2D map; uniform sampler2D lmA; uniform sampler2D lmB; uniform vec2 uS; uniform float uPow; uniform float uExp; uniform float uT; uniform vec4 uSun; uniform vec4 uOcc[${MAXO}];
 ${LIGHTS}
 void main(){
   vec3 alb = vC.rgb * vC.rgb;
@@ -49,10 +48,10 @@ void main(){
   vec3 n = normalize(vN);
   vec3 a = texture2D(lmA, vL).rgb; a *= a * uS.x; vec3 b = texture2D(lmB, vL).rgb; b *= b * uS.y;
   vec3 L = a * uPow + b * mix(1.25, .12, uPow);
-  float o = 1., sh = 1.; const vec3 S = vec3(-.32, .9, .295);
+  float o = 1., sh = 1.; vec3 S = uSun.xyz;
   for (int i = 0; i < ${MAXO}; i++) {
     vec3 d = uOcc[i].xyz - vP; float r2 = uOcc[i].w * uOcc[i].w; float l2 = dot(d, d);
-    if (l2 < r2 * 40.) { float nl = max(0., dot(n, d) / sqrt(l2)); o *= 1. - min(.82, nl * r2 / l2 * .95); float t = dot(d, S); if (t > 0.) { float c2 = l2 - t * t; sh *= mix(.62, 1., smoothstep(r2 * .3, r2 * (1.7 + t * .9), c2)); } }
+    if (l2 < r2 * 40.) { float nl = max(0., dot(n, d) / sqrt(l2)); o *= 1. - min(.82, nl * r2 / l2 * .95); float t = dot(d, S); if (t > 0.) { float c2 = l2 - t * t; sh *= mix(uSun.w, 1., smoothstep(r2 * .3, r2 * (1.7 + t * .9), c2)); } }
   }
   L *= o * mix(1., sh, max(0., n.y * .8 + .2)); L += liveLight(vP, n);
   float e = (vC.a * 255. - 128.) / 20.; float em = max(e, 0.) * uPow + max(-e, 0.) * mix(1.5, 1., uPow);
@@ -99,15 +98,16 @@ export async function loadTex(url, o = {}) {
   const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('нет картинки ' + url)); i.src = url + (window.BUILD ? '?v=' + window.BUILD : ''); }); if (im.decode) await Promise.race([im.decode().catch(() => {}), new Promise(r => setTimeout(r, 2500))]); // во вкладке на заднем плане decode может не ответить
   const t = new T.Texture(im); t.colorSpace = o.linear ? T.NoColorSpace : T.SRGBColorSpace; if (o.repeat) t.wrapS = t.wrapT = T.RepeatWrapping; t.generateMipmaps = !o.nomip; t.minFilter = o.nomip ? T.LinearFilter : T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = o.aniso || 1; t.needsUpdate = true; return t;
 }
-export function flatMats(tex) {
-  const base = { ...shared, lmA: { value: tex.on }, lmB: { value: tex.off }, uS: { value: new T.Vector2(LP.SCALE.on, LP.SCALE.off) } }; const M = {};
-  for (const k of ['plain', 'wood', 'kitchen', 'bathwall', 'bathfloor', 'decal']) M[k] = new T.ShaderMaterial({ vertexShader: FLAT_V, fragmentShader: FLAT_F, uniforms: { ...base, map: { value: k === 'plain' ? null : tex[k] } }, defines: k === 'plain' ? {} : { MAP: 1 } });
+// свет карты: две запечённые картинки и сетка проб для героев
+let LG = null; export function setLight(l) { LG = l; } export function readLight(l) { return { ...l, A: new Uint8Array(unb64(l.on)), B: new Uint8Array(unb64(l.off)), on: null, off: null }; }
+export function flatMats(tex, keys, light) {
+  const base = { ...shared, lmA: { value: tex.on }, lmB: { value: tex.off }, uS: { value: new T.Vector2(light.scale.on, light.scale.off) } }; const M = {};
+  for (const k of keys) M[k] = new T.ShaderMaterial({ vertexShader: FLAT_V, fragmentShader: FLAT_F, uniforms: { ...base, map: { value: k === 'plain' ? null : tex[k] } }, defines: k === 'plain' ? {} : { MAP: 1 } });
   return M;
 }
 // освещённость в точке пола — чтобы герой темнел в тёмном углу
-const A = LP.ON, B = LP.OFF, NX = LP.NX, NZ = LP.NZ;
 export function probe(x, z, out, pow) {
-  const u = Math.min(NX - 1.001, Math.max(0, (x + 8) / 16 * NX - .5)), v = Math.min(NZ - 1.001, Math.max(0, (z + 4.5) / 9 * NZ - .5)), i = u | 0, j = v | 0, fu = u - i, fv = v - j;
+  const { A, B, nx: NX, nz: NZ, w: W, d: D } = LG; const u = Math.min(NX - 1.001, Math.max(0, (x / W + .5) * NX - .5)), v = Math.min(NZ - 1.001, Math.max(0, (z / D + .5) * NZ - .5)), i = u | 0, j = v | 0, fu = u - i, fv = v - j;
   for (let c = 0; c < 3; c++) { let s = 0; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) { const k = ((j + b) * NX + i + a) * 3 + c, w = (a ? fu : 1 - fu) * (b ? fv : 1 - fv); const p = A[k] / 255, q = B[k] / 255; s += w * 4 * (p * p * pow + q * q * (1.25 * (1 - pow) + .12 * pow)); } out.setComponent(c, s); }
   const av = .5 * pow + .16 * (1 - pow), k = .42; out.set(out.x + (av - out.x) * k, out.y + (av * .9 - out.y) * k, out.z + (av * (.86 + .5 * (1 - pow)) - out.z) * k); return out;
 }

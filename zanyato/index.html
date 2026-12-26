@@ -5,39 +5,47 @@
 <title>Занято!</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#14112b">
-<meta name="description" content="Одна квартира, один туалет, два брата. Насиди минуту раньше брата!">
+<meta name="description" content="Один туалет, два брата: квартира, поезд, компьютерный клуб и дача со злым гусем. Насиди минуту раньше брата!">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2314112b'/%3E%3Crect x='8' y='20' width='48' height='24' rx='12' fill='%23ff4b4b'/%3E%3Ccircle cx='44' cy='32' r='8' fill='%23fff4e2'/%3E%3C/svg%3E">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
 <meta property="og:title" content="Занято!">
-<meta property="og:description" content="Одна квартира, один туалет, два брата. Заходи, кто дольше просидит?">
+<meta property="og:description" content="Один туалет, два брата и четыре места: квартира, поезд, компьютерный клуб, дача с гусем. Заходи, кто дольше просидит?">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://samoclaude.github.io/reactor/zanyato/cover.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=1.4">
+<link rel="stylesheet" href="style.css?v=2.0">
 <!-- ?v= у модулей, чтобы браузер не брал старые из кэша: версию меняет tools/site.py -->
 <script type="importmap">
 { "imports": {
-  "./src/audio.js": "./src/audio.js?v=1.4",
-  "./src/bots.js": "./src/bots.js?v=1.4",
-  "./src/fx.js": "./src/fx.js?v=1.4",
-  "./src/gfx.js": "./src/gfx.js?v=1.4",
-  "./src/heroes.js": "./src/heroes.js?v=1.4",
-  "./src/input.js": "./src/input.js?v=1.4",
-  "./src/main.js": "./src/main.js?v=1.4",
-  "./src/map.js": "./src/map.js?v=1.4",
-  "./src/nav.js": "./src/nav.js?v=1.4",
-  "./src/net.js": "./src/net.js?v=1.4",
-  "./src/sim.js": "./src/sim.js?v=1.4",
-  "./src/view.js": "./src/view.js?v=1.4",
-  "./src/voice.js": "./src/voice.js?v=1.4",
-  "./data/flat.js": "./data/flat.js?v=1.4",
-  "./data/light.js": "./data/light.js?v=1.4",
-  "./data/props.js": "./data/props.js?v=1.4",
-  "./data/sounds.js": "./data/sounds.js?v=1.4",
-  "./lib/three.js": "./lib/three.js?v=1.4" } }
+  "./src/audio.js": "./src/audio.js?v=2.0",
+  "./src/bots.js": "./src/bots.js?v=2.0",
+  "./src/cars.js": "./src/cars.js?v=2.0",
+  "./src/fx.js": "./src/fx.js?v=2.0",
+  "./src/gfx.js": "./src/gfx.js?v=2.0",
+  "./src/heroes.js": "./src/heroes.js?v=2.0",
+  "./src/input.js": "./src/input.js?v=2.0",
+  "./src/life.js": "./src/life.js?v=2.0",
+  "./src/look.js": "./src/look.js?v=2.0",
+  "./src/main.js": "./src/main.js?v=2.0",
+  "./src/map.js": "./src/map.js?v=2.0",
+  "./src/nav.js": "./src/nav.js?v=2.0",
+  "./src/net.js": "./src/net.js?v=2.0",
+  "./src/sim.js": "./src/sim.js?v=2.0",
+  "./src/view.js": "./src/view.js?v=2.0",
+  "./src/voice.js": "./src/voice.js?v=2.0",
+  "./data/club.js": "./data/club.js?v=2.0",
+  "./data/flat.js": "./data/flat.js?v=2.0",
+  "./data/p_club.js": "./data/p_club.js?v=2.0",
+  "./data/p_train.js": "./data/p_train.js?v=2.0",
+  "./data/p_yard.js": "./data/p_yard.js?v=2.0",
+  "./data/props.js": "./data/props.js?v=2.0",
+  "./data/sounds.js": "./data/sounds.js?v=2.0",
+  "./data/train.js": "./data/train.js?v=2.0",
+  "./data/yard.js": "./data/yard.js?v=2.0",
+  "./lib/three.js": "./lib/three.js?v=2.0" } }
 </script>
-<script>window.BUILD = '1.4'; window.HUB = '../games/';</script>
+<script>window.BUILD = '2.0'; window.HUB = '../games/';</script>
 </head>
 <body>
 <div id="stage">
@@ -59,10 +67,11 @@
   <div id="turn" hidden><svg viewBox="0 0 64 64"><rect x="20" y="8" width="24" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="4"/><path d="M8 40a26 26 0 0 0 18 18M8 40l-3 9M8 40l9 2" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><span>Поверни телефон боком</span></div>
   <div id="panel" data-ui hidden></div>
 </div>
+<div id="veil" hidden><b></b><div class="lb"><i></i></div><p>Несём унитаз на место…</p></div>
 <div id="menu">
   <div id="load"><div class="lock"><span>ЗАНЯТО!</span><i></i></div><div class="lb"><i id="loadBar"></i></div><p id="loadTx">Расставляю мебель…</p></div>
 </div>
-<script type="module" src="./src/main.js?v=1.4"></script>
+<script type="module" src="./src/main.js?v=2.0"></script>
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {}));</script>
 </body>
 </html>
