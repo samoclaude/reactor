@@ -28,7 +28,7 @@ const ITEM = { slipper: ['Тапок', 'Кинь в брата или в пыл�
 let W = 2, H = 1, rot = false, dpr = 1, qual = 1;
 export function layout() {
   const vw = innerWidth, vh = innerHeight; const inGame = G.mode !== 'menu'; rot = inGame && coarse && vh > vw; W = rot ? vh : vw; H = rot ? vw : vh; stage.style.width = W + 'px'; stage.style.height = H + 'px'; stage.classList.toggle('low', H < 560); stage.style.transform = rot ? `translate(${vw}px,0) rotate(90deg)` : 'none';
-  input.map = rot ? (x, y) => ({ x: y, y: vw - x }) : (x, y) => ({ x, y }); input.w = W; input.h = H; input.R = clamp(Math.min(W, H) * .13, 40, 62); dpr = Math.max(.7, Math.min(devicePixelRatio || 1, coarse ? 2 : 1.75) * qual);
+  input.map = rot ? (x, y) => ({ x: y, y: vw - x }) : (x, y) => ({ x, y }); input.w = W; input.h = H; input.R = clamp(Math.min(W, H) * .13, 40, 62); dpr = Math.max(.7, Math.min(devicePixelRatio || 1, coarse ? 2 : 1.5) * qual);
   const pads = inGame && showPads(); const side = pads ? clamp(84 / W, .055, .105) : .01; view.safe = !inGame ? (W / H < 1 ? { l: 0, r: 0, t: .2, b: .34 } : H < 560 ? { l: 0, r: .4, t: .04, b: .04 } : { l: 0, r: 0, t: .14, b: .3 }) : { l: side, r: side, t: clamp(58 / H, .05, .16) * .75, b: .012 }; view.size(W, H, dpr);
 }
 const showPads = () => coarse || input.touch;
@@ -183,9 +183,14 @@ function rules() {
 }
 
 /* ---------- кадр ---------- */
-let last = 0, slowF = 0, okF = 0;
+let last = 0, win = -1.5, cnt = 0, hist = [], fixed = false;
+// Картинка чуть мягче, если устройство не тянет. Если от этого быстрее не стало (телефон сам держит 30 кадров ради батареи), чёткость возвращаем.
+function adapt(dt) {
+  if (fixed || dt > .1 || G.paused) return; win += dt; if (win <= 0) return; cnt++; if (win < 1.1) return; const avg = win / cnt; win = cnt = 0; if (avg < .0205) { hist.length = 0; return; } hist.push({ q: qual, avg });
+  if (hist.length >= 3 && hist[hist.length - 3].avg / avg < 1.1) { qual = hist[hist.length - 3].q; fixed = true; layout(); return; } if (qual > .5) { qual *= .82; layout(); }
+}
 function frame(t) {
-  requestAnimationFrame(frame); let dt = (t - last) / 1000; last = t; if (!(dt > 0)) return; if (document.hidden) return; if (dt < .1) { if (dt > .0215) slowF += dt; else slowF = Math.max(0, slowF - dt * .6); if (slowF > 1.6 && qual > .5) { qual *= .84; slowF = 0; layout(); } } dt = Math.min(dt, .05); tick(dt);
+  requestAnimationFrame(frame); let dt = (t - last) / 1000; last = t; if (!(dt > 0)) return; if (document.hidden) return; adapt(dt); dt = Math.min(dt, .05); tick(dt);
 }
 export function tick(dt) {
   const w = G.w; if (!w) return; if (G.paused) { view.render(); return; }

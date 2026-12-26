@@ -1,4 +1,5 @@
 // Свои голоса: записал «Выходи!», и герой орёт твоим голосом. Хранится в телефоне, в онлайне улетает брату в комнату.
+import { inClaude } from './net.js';
 const KEY = 'zanyato1:voice', RATE = 16000, MAX = 2.6, hero = ['a_', 'b_'];
 export const LINES = [['out', 'Выходи!', 'когда долбишь в дверь'], ['busy', 'Занято!', 'когда закрылся'], ['hey', 'Э! Куда?!', 'когда тебя выгнали'], ['ouch', 'Ай!', 'когда сбили'], ['yes', 'Есть!', 'когда победил']];
 const pack = f => { const b = new Uint8Array(f.length), L = Math.log(256); for (let i = 0; i < f.length; i++) { const x = Math.max(-1, Math.min(1, f[i])); b[i] = Math.round((Math.sign(x) * Math.log(1 + 255 * Math.abs(x)) / L + 1) * 127.5); } let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
@@ -13,7 +14,7 @@ export function clean(x, rate) {
 }
 export class Voices {
   constructor(snd) { this.snd = snd; try { this.own = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { this.own = {}; } this.all(); }
-  can() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.AudioBuffer && !(window.claude || /claude/i.test(location.hostname))); }
+  can() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.AudioBuffer && !inClaude()); }
   all() { this.snd.own = {}; for (const k in this.own) this.put(k, this.own[k]); }
   put(k, t) { try { this.snd.own[k] = buffer(unpack(t)); } catch (e) {} }
   set(k, t) { if (t) { this.own[k] = t; this.put(k, t); } else { delete this.own[k]; delete this.snd.own[k]; } try { localStorage.setItem(KEY, JSON.stringify(this.own)); } catch (e) { return false; } return true; }

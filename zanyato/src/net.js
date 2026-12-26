@@ -10,7 +10,7 @@ const V = 1, HZ = 10, FAST = .045, $ = s => document.querySelector(s), r2 = v =>
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CYR = { 'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'У': 'Y', 'Х': 'X' };
 const rnd = n => { const b = new Uint8Array(n); try { crypto.getRandomValues(b); } catch (e) { for (let i = 0; i < n; i++) b[i] = Math.random() * 256; } let s = ''; for (const x of b) s += ABC[x % ABC.length]; return s; };
 const norm = s => String(s || '').toUpperCase().replace(/[А-ЯЁ]/g, c => CYR[c] || '').replace(/[^A-Z0-9]/g, '').slice(0, 4);
-const inClaude = () => typeof window.claude !== 'undefined' || /claude/i.test(location.hostname);
+export const inClaude = () => !window.HUB && (typeof window.claude !== 'undefined' || /(^|\.)claude(usercontent)?\.(ai|com)$/i.test(location.hostname)); // адрес сайта samoclaude.github.io сюда не попадает
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 const now = () => performance.now(), CALM = ['land', 'turn', 'clink', 'charge', 'full', 'wall', 'up', 'botup', 'item', 'listen', 'thud'];
 
