@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Держи!</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b3f8f">
+<meta name="description" content="Два брата, одна верёвка, одна гора. Не отпускай!">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231b3f8f'/%3E%3Cpath d='M20 12v18a12 12 0 0 0 24 0V20a8 8 0 0 0-16 0v12' fill='none' stroke='%23fff4de' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M32 42v12' stroke='%23ff7a3d' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta property="og:title" content="Держи!">
+<meta property="og:description" content="Два брата, одна верёвка, одна гора. Полезли?">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://samoclaude.github.io/reactor/derzhi/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css?v=1.0">
+<!-- ?v= у модулей, чтобы браузер не брал старые из кэша -->
+<script type="importmap">
+{ "imports": {
+  "./data/heroes.js": "./data/heroes.js?v=1.0",
+  "./data/models.js": "./data/models.js?v=1.0",
+  "./data/sounds.js": "./data/sounds.js?v=1.0",
+  "./lib/three.js": "./lib/three.js?v=1.0",
+  "./src/audio.js": "./src/audio.js?v=1.0",
+  "./src/fx.js": "./src/fx.js?v=1.0",
+  "./src/gfx.js": "./src/gfx.js?v=1.0",
+  "./src/heroes.js": "./src/heroes.js?v=1.0",
+  "./src/input.js": "./src/input.js?v=1.0",
+  "./src/level.js": "./src/level.js?v=1.0",
+  "./src/main.js": "./src/main.js?v=1.0",
+  "./src/net.js": "./src/net.js?v=1.0",
+  "./src/rock.js": "./src/rock.js?v=1.0",
+  "./src/sim.js": "./src/sim.js?v=1.0",
+  "./src/view.js": "./src/view.js?v=1.0",
+  "./src/voice.js": "./src/voice.js?v=1.0" } }
+</script>
+<script>window.BUILD = '1.0'; window.HUB = '../games/';</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="hud" hidden>
+    <div class="who w0"><img alt=""><div><b></b><span class="ap"><i></i><em>0</em></span></div></div>
+    <div id="mid"><div id="bar"><i></i><s></s></div><div id="mt"><b id="alt">0 м</b><span id="clk">0:00</span></div></div>
+    <div class="who w1"><img alt=""><div><b></b><span class="ap"><i></i><em>0</em></span></div></div>
+    <button id="bPause" data-ui aria-label="Пауза"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.6"/><rect x="14" y="4" width="5" height="16" rx="1.6"/></svg></button>
+  </div>
+  <div id="over"></div>
+  <div id="hint" hidden></div>
+  <div id="big" aria-live="polite"></div>
+  <div id="pads" hidden>
+    <div class="pad p0"><div class="arr"><svg viewBox="0 0 24 24"><path d="M15.500 4.500L8 12l7.500 7.500"/></svg><b>Тяни!</b><svg viewBox="0 0 24 24"><path d="M8.500 4.500L16 12l-7.500 7.500"/></svg></div><div class="bt h"><svg viewBox="0 0 24 24"><path d="M6.200 11V6.800a1.350 1.350 0 0 1 2.700 0V5a1.350 1.350 0 0 1 2.700 0v-.4a1.350 1.350 0 0 1 2.700 0V6a1.350 1.350 0 0 1 2.700 0v7.400c0 4.300-2.500 7.600-6.100 7.600-2.900 0-4.300-1.300-5.600-3.700l-2.200-4a1.350 1.350 0 0 1 2.300-1.400z"/></svg><b>Держу</b></div><div class="bt j"><svg viewBox="0 0 24 24"><path d="M12 3.200l7.200 8h-4.500v5.300H9.300v-5.300H4.800z"/><rect x="5.500" y="18.400" width="13" height="2.800" rx="1.400"/></svg><b>Прыжок</b></div></div>
+    <div class="pad p1"></div>
+    <button id="bSwap" data-ui hidden><img alt=""><svg viewBox="0 0 24 24"><path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+  <div id="menu" hidden></div>
+  <div id="panel" hidden></div>
+  <div id="load"><p id="ltx">Вяжем узлы…</p><div><i id="lbar"></i></div></div>
+</div>
+<script type="module" src="./src/main.js?v=1.0"></script>
+</body>
+</html>
