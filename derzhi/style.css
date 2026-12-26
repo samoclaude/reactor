@@ -10,7 +10,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#3a93e8;color:var(--ink);font:600 16px/1.4 var(--ui);user-select:none;-webkit-user-select:none;overscroll-behavior:none;touch-action:none}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
-#stage{position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden;touch-action:none}
+#stage{position:fixed;left:0;top:0;width:100%;height:100%;transform-origin:0 0;overflow:hidden;touch-action:none}
 #c{display:block;width:100%;height:100%}
 /* верх экрана */
 #hud{position:absolute;inset:0 0 auto 0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));pointer-events:none}
