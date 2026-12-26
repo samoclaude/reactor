@@ -16,7 +16,9 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const stage = $('#stage'), menu = $('#menu'), panel = $('#panel'), over = $('#over');
 const coarse = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && !matchMedia('(pointer: fine)').matches;
 export const G = window.G = { mode: 'menu', w: null, brains: [], paused: false, stop: 0, slow: 0, names: S.names.slice(), me: 0, T: 0 };
-const view = G.view = new View($('#c')), snd = new Sound(S.sound), input = new Input(stage), net = G.net = new Net(G, S), vox = G.vox = new Voices(snd);
+const no3d = e => { const t = $('#loadTx'); if (t) { t.textContent = 'Здесь не включается 3D-графика. Открой игру в Chrome или Safari на телефоне либо обнови браузер.'; $('#loadBar').parentNode.hidden = true; } throw e; };
+let v3; try { v3 = new View($('#c')); } catch (e) { no3d(e); }
+const view = G.view = v3, snd = new Sound(S.sound), input = new Input(stage), net = G.net = new Net(G, S), vox = G.vox = new Voices(snd);
 const I = { // значки
   jump: '<svg viewBox="0 0 24 24"><path d="M12 2.6l7.4 8.2h-4.6v5.6H9.2v-5.6H4.6z"/><rect x="5.5" y="18.4" width="13" height="3" rx="1.5"/></svg>', dash: '<svg viewBox="0 0 24 24"><path d="M13.6 1.8L4.6 13.6h5.6L9 22.2l9.4-12.6h-5.8z"/></svg>', push: '<svg viewBox="0 0 24 24"><path d="M2.5 9.4h9V4.6l10 7.4-10 7.4v-4.8h-9z"/></svg>',
   snd: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4.4V4.6L7 9z"/><path d="M15 8.6a4.8 4.8 0 0 1 0 6.8M17.6 6a8.4 8.4 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>', mute: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4.4V4.6L7 9z"/><path d="M15.6 9.4l5.2 5.2m0-5.2l-5.2 5.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',

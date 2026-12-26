@@ -96,7 +96,7 @@ export function dynMat(opt = {}) {
   return m;
 }
 export async function loadTex(url, o = {}) {
-  const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('нет картинки ' + url)); i.src = url + (window.BUILD ? '?v=' + window.BUILD : ''); }); if (im.decode) await im.decode().catch(() => {});
+  const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('нет картинки ' + url)); i.src = url + (window.BUILD ? '?v=' + window.BUILD : ''); }); if (im.decode) await Promise.race([im.decode().catch(() => {}), new Promise(r => setTimeout(r, 2500))]); // во вкладке на заднем плане decode может не ответить
   const t = new T.Texture(im); t.colorSpace = o.linear ? T.NoColorSpace : T.SRGBColorSpace; if (o.repeat) t.wrapS = t.wrapT = T.RepeatWrapping; t.generateMipmaps = !o.nomip; t.minFilter = o.nomip ? T.LinearFilter : T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = o.aniso || 1; t.needsUpdate = true; return t;
 }
 export function flatMats(tex) {
