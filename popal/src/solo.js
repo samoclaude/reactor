@@ -1,5 +1,5 @@
 // Один игрок. «Дроны» летают по комнате и стреляют в ответ (см. drones.js), «По людям» — две минуты тренировки на любом, кто попал в кадр.
-import { el, btn, ask, results, put } from './ui.js';
+import { btn, ask, results, put } from './ui.js';
 import { Log } from './rules.js';
 import { Air } from './drones.js';
 import { buzz } from './audio.js';
@@ -20,12 +20,12 @@ export class Solo {
   air() {
     const G = this.G, A = this.A, F = G.fight, z = { kills: 0, heads: 0, dmg: 0, best: 0, deaths: 0, dead: false, until: 0, by: -1 }, cfg = { mode: 'dm', lim: 0, dur: 0, T0: now() + 3000, pl: [this.me(), { id: 'bot', name: 'Дроны', gun: 'berkut', skin: 'kok' }] };
     const log = { cfg, state: () => ({ P: [{ ...z, kills: A.kills, heads: A.weak, dmg: A.dmg, best: A.kills }, z], hp: [Math.round(A.hp), 100], feed: [], over: A.over, gold: false, prot: [false, false] }) }; A.begin(); G.view.wld = A;
-    A.on = (n, x) => { if (n === 'wave') { F.shout(x % 5 === 0 ? 'Матка!' : 'Волна ' + x, x === 1 ? 'Бей в глаз. Летит шар — шагни в сторону' : x % 5 === 0 ? 'Огромная и злая. Глаз — слабое место' : x === 3 ? 'Теперь прилетают и Жуки, они крепче' : ''); G.snd.play('go', .7); buzz(80); F.tagN = null; } else if (n === 'clear') { F.shout('Чисто!', 'Патроны полные, здоровье +25', 'k'); G.snd.play('spawn', .6); F.full(); } else if (n === 'dodge') { F.say('Увернулся!', 1000); buzz(30); } };
+    A.on = (n, x) => { if (n === 'wave') { F.shout(x % 5 === 0 ? 'Королева!' : 'Волна ' + x, x === 1 ? 'Бей в глаз. Летит шар — шагни в сторону' : x % 5 === 0 ? 'Огромная и злая. Глаз — слабое место' : x === 3 ? 'Теперь прилетают и Жуки, они крепче' : ''); G.snd.play('go', .7); buzz(80); F.tagN = null; } else if (n === 'clear') { F.shout('Чисто!', 'Патроны полные, здоровье +25', 'k'); G.snd.play('spawn', .6); F.full(); } else if (n === 'dodge') { F.say('Увернулся!', 1000); buzz(30); } };
     F.start(log, 0, { T: now, solo: true, air: A, hint: 'Ищи дронов вокруг себя', tm: () => A.wave ? 'ВОЛНА ' + A.wave : 'ДРОНЫ', done: s => this.endAir(s) }); G.eye.paused = true;
   }
   endAir(s) {
     const G = this.G, A = this.A, r = rec(), best = A.wave > (r.w || 0) || A.wave === r.w && A.kills > r.k; this.on = false; G.go('res'); if (best) try { localStorage.setItem('popal:air', JSON.stringify({ w: A.wave, k: A.kills })); } catch (e) {} const xp0 = G.S.xp, gain = Math.min(25, Math.round(A.kills / 3) + Math.floor(A.wave / 5) * 5); G.S.xp += Math.round(s.dmg / 30) + A.wave * 3; G.S.coin += gain; G.save();
     results({ title: 'Волна ' + A.wave, sub: best ? 'Новый рекорд! Сбито: ' + A.kills : `Сбито: ${A.kills}. Рекорд: волна ${r.w}`, pod: [{ ...this.me(), kills: A.kills }], acc: s.acc, heads: s.heads, ht: 'в глаз', dmg: s.dmg, best: A.wave, bt: 'волн', kt: 'сбито', win: true, photo: s.photo, coin: gain, xp0, xp1: G.S.xp, solo: true, kind: this.kind });
   }
-  step(t, dt) { if (this.kind === 'air') { this.A.go = this.G.fight.phase === 'play'; this.A.step(t, dt); } }
+  step(t, dt) { if (this.kind === 'air') { if (!document.querySelector('#sheet').hidden) return; /* пауза: дроны замирают */ this.A.go = this.G.fight.phase === 'play'; this.A.step(t, dt); } }
 }
