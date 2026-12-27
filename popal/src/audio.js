@@ -8,6 +8,8 @@ export class Sound {
   play(n, v = 1, r = 1, d = 0) { const q = this.b[n]; if (!q || !this.on || !this.c) return null; const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = q.b; s.playbackRate.value = r; g.gain.value = v; s.connect(g); g.connect(this.m); s.start(this.c.currentTime + d, q.o); return s; }
   /** случайный вариант n0..n(k-1), не повторяя прошлый */
   any(n, k, v = 1, sp = .05) { let i = Math.floor(Math.random() * k); if (k > 1 && i === this.at[n]) i = (i + 1) % k; this.at[n] = i; return this.play(n + i, v, 1 + (Math.random() * 2 - 1) * sp); }
+  /** непрерывный звук: {set(громкость, влево-вправо −1..1, темп), stop()}. Стык петли сведён заранее в tools/sounds.py, длина — ровно секунда */
+  loop(n) { const q = this.b[n], C = this.c; if (!q || !C) return null; const s = C.createBufferSource(), g = C.createGain(), p = C.createStereoPanner ? C.createStereoPanner() : null; s.buffer = q.b; s.loop = true; s.loopStart = q.o + .055; s.loopEnd = s.loopStart + 1; g.gain.value = 0; s.connect(g); if (p) { g.connect(p); p.connect(this.m); } else g.connect(this.m); s.start(0, s.loopStart); return { set: (v, x = 0, r = 1) => { const t = C.currentTime; g.gain.setTargetAtTime(this.on ? v : 0, t, .05); if (p) p.pan.setTargetAtTime(Math.max(-1, Math.min(1, x)), t, .05); s.playbackRate.setTargetAtTime(r, t, .06); }, stop: () => { g.gain.setTargetAtTime(0, C.currentTime, .06); s.stop(C.currentTime + .4); } }; }
   gun(id) { const k = { berkut: 1, osa: 3, bars: 3, tulpar: 1, sunkar: 1 }[id]; this.any(id, k, id === 'osa' ? .75 : .95, .035); }
   set(on) { this.on = on; if (this.m) this.m.gain.setTargetAtTime(on ? 1 : 0, this.c.currentTime, .03); }
 }

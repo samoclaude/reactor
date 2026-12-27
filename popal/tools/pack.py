@@ -1,6 +1,6 @@
 # Запекает карту (тень, потёртость, грязь) и упаковывает модели: python pack.py [berkut osa ... hands]
 import sys, os, gzip, time; sys.path.insert(0, os.path.dirname(__file__)); ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-from kit import *; import guns, hands, cv2
+from kit import *; import guns, hands, drones, cv2
 from mathutils.bvhtree import BVHTree
 SPEC = {'glow': 1, 'scr': 2, 'lens': 3, 'grip': 4}
 def unwrap(o):
@@ -44,6 +44,14 @@ def gun(name, N=1024):
         r = p.add(k, co[q], no[q], U, col[q], par[q]); print('  ', k, r)
     xf = lambda v: [round(v[0] / 100, 5), round(v[2] / 100, 5), round(-v[1] / 100, 5)]
     p.save(f'{ROOT}/data/g_{name}.gz', {'muzzle': xf(g.muzzle), 'eject': xf(g.eject), 'sight': round(g.sight[2] / 100, 5), 'hold': g.hold, 'left': xf((0, getattr(g, 'yL', 0), 2.9 + getattr(g, 'dzL', 0))) if g.hold == 'clamp' else [0, 0, 0], 'trig': xf(g.piv['trig']), 'scr': g.scr[6]}); print(name, round(time.time() - t0), 'с')
+def drone(name, N=1024):
+    t0 = time.time(); reset(); g = drones.DRONES[name](); o = g.finish(); unwrap(o); bake(o, name, N); me = o.data; co, no, uv = verts(me, True); uv = np.stack([uv[:, 0], 1 - uv[:, 1]], 1); nf = len(me.polygons); mid = np.empty(nf, np.int32); gid = np.empty(nf, np.int32); me.attributes['mid'].data.foreach_get('value', mid); me.attributes['gid'].data.foreach_get('value', gid)
+    M = list(MATS.values()); K = list(MATS); col = np.array([[*[c * 255 for c in m[0]], m[1] * 255] for m in M])[mid].repeat(3, 0); par = np.array([[m[2] * 255, m[3] * 255, SPEC.get(k, 0) * 40, 0] for k, m in zip(K, M)])[mid].repeat(3, 0); p = Pack(); grp = gid.repeat(3)
+    for i, k in enumerate(g.G):
+        q = grp == i
+        if q.any(): print('  ', k, p.add(k, co[q] - (np.array(g.rc, np.float32) if k == 'mag' else 0), no[q], uv[q], col[q], par[q]))
+    xf = lambda v: [round(v[0] / 100, 5), round(v[2] / 100, 5), round(-v[1] / 100, 5)]
+    p.save(f'{ROOT}/data/g_{name}.gz', {'rots': [[*xf(r), r[3]] for r in g.rots], 'eye': [*xf(g.eye), g.eye[3] / 100], 'mz': [xf(m) for m in g.mz], 'size': g.size / 100}); print(name, round(time.time() - t0), 'с')
 def sleeve(w, e, n=48, m=84, seed=1):
     rs = np.random.RandomState(seed); d = (e - w).astype(float); L = np.linalg.norm(d); d /= L; a = np.cross(d, [0, 0, 1]); a /= np.linalg.norm(a); b = np.cross(d, a); ph = rs.rand(9) * 6.28; V_ = []
     for i in range(m):
@@ -88,4 +96,4 @@ def hand_all():
         q = T_.reshape(-1); r = p.add(k, P[q], NN[q], np.zeros((len(q), 2)), np.round(col[q]), np.round(par[q])); print('  ', r); xf = lambda v: [round(float(v[0]) / 100, 4), round(float(v[2]) / 100, 4), round(float(-v[1]) / 100, 4)]; meta['wrist'][k] = xf(w); meta['elbow'][k] = xf(e)
     p.save(f'{ROOT}/data/hands.gz', meta); print('руки', round(time.time() - t0), 'с')
 if __name__ == '__main__':
-    for n in sys.argv[1:] or [*guns.GUNS, 'hands']: hand_all() if n == 'hands' else gun(n)
+    for n in sys.argv[1:] or [*guns.GUNS, 'hands']: hand_all() if n == 'hands' else drone(n) if n in drones.DRONES else gun(n)

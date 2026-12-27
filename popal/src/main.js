@@ -7,6 +7,7 @@ import { Net, clean, norm } from './net.js';
 import { Log } from './rules.js';
 import { Sound, buzz } from './audio.js';
 import { Fight } from './fight.js';
+import { Solo, menu } from './solo.js';
 import { GUNS, ORDER, SKINS } from './guns.js';
 import * as UI from './ui.js';
 const { $, el, btn } = UI, now = () => performance.now(), QS = new URLSearchParams(location.search); window.DEV = QS.has('dev');
@@ -25,8 +26,9 @@ class Game {
   async boot() {
     this.applySet(); try { this.view = new View($('#c')); } catch (e) { UI.ask('Не запускается', ['Браузер не дал включить 3D. Открой игру в свежем Chrome или Safari.'], []); return; } this.eye = new Eye(this.cam); this.fight = new Fight(this); this.layout(true); UI.home(); this.view.r.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; UI.ask('Видеопамять кончилась', ['Телефон закрыл 3D-картинку. Перезагрузи страницу.'], [btn('Перезагрузить', 'cta', () => location.reload())]); });
     this.env(false); requestAnimationFrame(t => this.frame(t)); try { await this.view.load([this.S.gun]); } catch (e) { console.error(e); } this.rest = Promise.all([this.view.load(ORDER), this.snd.load(), document.fonts && document.fonts.load('italic 900 40px "Sofia Sans Extra Condensed"', '0Аа')]).then(() => this.view.ammo(this.view.am || 7, this.view.amx || 9, '')).catch(e => { console.error(e); this.bad = e; });
-    if (Cam.can() && !QS.has('lazy')) setTimeout(() => this.brain(), 1200);
+    this.think();
   }
+  think() { if (Cam.can() && !QS.has('lazy')) setTimeout(() => { if (this.scr === 'home') this.brain(); }, 1200); }
   /** загрузка распознавания, одна на всех */
   brain() { if (!this.bp) { this.got = 0; const s = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? [screen.width, screen.height] : [innerWidth, innerHeight]; this.bp = this.eye.init((b, k) => { this.got += b; if (k !== undefined) this.warm = k; if (this.prog) this.prog(); }, Math.max(...s) / Math.min(...s)).then(m => { this.eye.fit(this.w / this.h); return m; }); this.bp.catch(e => { this.bp = null; this.be = e; }); } return this.bp; }
   /* ---------- экран ---------- */
@@ -34,7 +36,7 @@ class Game {
     const W = innerWidth, H = innerHeight, port = H > W * 1.02, rot = port && !this.free; this.rot = rot; this.land = !port || rot; this.w = rot ? H : W; this.h = rot ? W : H; const s = this.stage.style; s.width = this.w + 'px'; s.height = this.h + 'px'; s.transform = rot ? `translate(${W}px,0) rotate(90deg)` : ''; s.setProperty('--H', this.h + 'px'); this.stage.classList.toggle('rot', rot); this.stage.classList.toggle('land', this.land); this.stage.classList.toggle('port', !this.land); this.stage.classList.toggle('nar', this.w < 740); document.body.classList.toggle('low', !!this.low); this.mo.rot = rot; this.cam.size(W, H, rot ? 1 : 0); if (this.view) { const d = Math.min(devicePixelRatio || 1, this.low ? 1.25 : 2); this.view.resize(this.w, this.h, d); } if (this.eye) this.eye.fit(this.w / this.h); if (!q) { if (this.scr === 'home') { const a = document.activeElement; if (!(a && a.tagName === 'INPUT')) UI.home(); } }
   }
   map(x, y) { return this.rot ? { x: y, y: innerWidth - x } : { x, y }; }
-  go(scr, free = false) { this.scr = scr; if (this.free !== free) { this.free = free; this.layout(true); } const cam = ['fight', 'scan', 'qr'].includes(scr); $('#cam').hidden = !cam; this.stage.classList.toggle('plain', !cam); $('#c').style.visibility = scr === 'fight' || scr === 'home' ? 'visible' : 'hidden'; if (scr !== 'home' && this.view) this.view.unshow(); }
+  go(scr, free = false) { this.scr = scr; if (this.free !== free) { this.free = free; this.layout(true); } const cam = ['fight', 'scan', 'qr'].includes(scr); $('#cam').hidden = !cam; this.stage.classList.toggle('plain', !cam); document.body.style.background = cam ? '#000' : ''; $('#c').style.visibility = scr === 'fight' || scr === 'home' ? 'visible' : 'hidden'; if (scr !== 'home' && this.view) this.view.unshow(); }
   /** на весь экран и набок: браузер разрешает это только в ответ на касание, поэтому пробуем при каждом, пока не выйдет */
   retap() { if (this.free || !/Android/i.test(navigator.userAgent) || document.fullscreenElement || this.fb) return; this.fb = 1; this.full().finally(() => { this.fb = 0; }); }
   async full() { const d = document.documentElement; try { if (!document.fullscreenElement && d.requestFullscreen && /Android|Mobile/i.test(navigator.userAgent)) await d.requestFullscreen({ navigationUI: 'hide' }); } catch (e) {} try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {} this.layout(true); this.awake(); }
@@ -43,9 +45,10 @@ class Game {
   sheet(n) { const s = $('#sheet'); s.textContent = ''; s.hidden = !n; if (n) { s.append(n); s.onclick = e => { if (e.target === s && this.scr !== 'fight') this.sheet(); }; } }
   pic(g, s) { if (!this.view || !this.view.g[g]) return ''; try { return this.view.snap(g, SKINS.some(k => k.id === s) ? s : 'alau'); } catch (e) { return ''; } }
   /* ---------- вход: камера и распознавание ---------- */
-  async enter() {
+  /** вход: камера, датчики, модели. eye — нужно ли распознавание людей (дронам не нужно) */
+  async enter(eye = true, more) {
     this.guard(); this.snd.unlock(); const mo = this.mo.start(); if (!Cam.can()) { this.noCam('insecure'); return false; } let ok = this.cam.on; if (!ok) try { ok = (await navigator.permissions.query({ name: 'camera' })).state === 'granted'; } catch (e) {} let f = ok ? this.full() : null; if (!this.cam.on) { try { await this.cam.start(); } catch (e) { this.noCam(e && e.name); return false; } this.cam.onlost = () => { if (['fight', 'scan', 'lobby'].includes(this.scr)) this.cam.start().catch(() => this.noCam('lost')); }; } await Promise.race([mo, new Promise(r => setTimeout(r, 400))]); await (f || this.full()); this.layout(true);
-    if (!this.eye.ok || !this.view.g[ORDER[4]] || !this.snd.h) { this.go('load'); const set = UI.loading(); const N = 10.6e6; this.prog = () => { if (this.warm !== undefined) set(this.warm, this.warm < 1 ? `Учусь видеть людей, ${Math.floor(this.warm * 100)}%` : 'Учусь видеть людей, почти готово'); else set(this.got / N, `Гружу распознавание, ${Math.min(99, Math.round(this.got / N * 100))}%`); }; this.prog(); try { await Promise.all([this.rest, this.brain()]); if (this.bad) throw this.bad; } catch (e) { this.prog = null; this.go('ask', true); UI.ask('Не загрузилось', ['Похоже, пропал интернет, или телефон слишком старый для распознавания людей.', window.DEV || !navigator.onLine ? String(e.message || e) : 'Код: ' + String(e && e.message || e).slice(0, 90)], [btn('Попробовать ещё', 'cta', () => location.reload())]); return false; } this.prog = null; }
+    if ((eye && !this.eye.ok) || more || !this.view.g[ORDER[4]] || !this.snd.h) { this.go('load'); const set = UI.loading(); const N = 10.6e6; this.prog = () => { if (!eye) set(.6, 'Собираю дронов…'); else if (this.warm !== undefined) set(this.warm, this.warm < 1 ? `Учусь видеть людей, ${Math.floor(this.warm * 100)}%` : 'Учусь видеть людей, почти готово'); else set(this.got / N, `Гружу распознавание, ${Math.min(99, Math.round(this.got / N * 100))}%`); }; this.prog(); try { await Promise.all([this.rest, eye ? this.brain() : 0, more ? more() : 0]); if (this.bad) throw this.bad; } catch (e) { this.prog = null; this.go('ask', true); UI.ask('Не загрузилось', ['Похоже, пропал интернет, или телефон слишком старый для распознавания людей.', window.DEV || !navigator.onLine ? String(e.message || e) : 'Код: ' + String(e && e.message || e).slice(0, 90)], [btn('Попробовать ещё', 'cta', () => location.reload())]); return false; } this.prog = null; }
     this.eye.fit(this.w / this.h); return true;
   }
   noCam(n) {
@@ -59,7 +62,7 @@ class Game {
   async create() { if (this.busy) return; this.busy = 1; try { if (!await this.enter()) return; this.ready = false; this.link = null; this.eye.who.clear(); this.eye.grow(); this.go('lobby'); this.net.create({ mode: 'dm', lim: 10, dur: 300000, scan: false }); } finally { this.busy = 0; } }
   async join(c) { if (this.busy) return; this.busy = 1; try { if (!await this.enter()) return; this.ready = false; this.link = null; this.eye.who.clear(); this.eye.grow(); this.go('lobby'); this.net.join(c); UI.lobby(); } finally { this.busy = 0; } }
   quit() { this.net.leave(); this.home(); }
-  home() { this.fight.stop(); this.sheet(); this.ready = false; if (document.exitFullscreen && document.fullscreenElement) { try { screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {} document.exitFullscreen().catch(() => {}); } this.go('home', true); this.env(false); UI.home(); setTimeout(() => this.layout(), 350); }
+  home() { this.fight.stop(); this.sheet(); this.ready = false; if (document.exitFullscreen && document.fullscreenElement) { try { screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {} document.exitFullscreen().catch(() => {}); } this.go('home', true); this.env(false); if (this.solo_) this.solo_.on = false; UI.home(); this.think(); setTimeout(() => this.layout(), 350); }
   async share() { const url = this.net.url(), text = `Заходи в бой! Комната ${this.net.code}`; if (navigator.share) { try { await navigator.share({ title: 'Попал!', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(url); this.toast('Ссылка скопирована'); } catch (e) { this.toast(url); } }
   toast(t) { let q = $('#toast'); if (q) q.remove(); q = el('div', 'err', t); q.id = 'toast'; q.style.cssText = 'position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:8;background:var(--ink);max-width:90%;overflow-wrap:anywhere'; $('#ui').append(q); setTimeout(() => q.remove(), 2200); }
   scanned() { if (!this.net || !this.net.room || !this.eye) return false; const o = this.net.others(); return o.length > 0 && o.every(s => (this.eye.who.m.get(s.id) || []).length >= 5); }
@@ -94,7 +97,11 @@ class Game {
     while (this.qr) { await new Promise(r => setTimeout(r, 180)); const v = this.cam.v; if (!this.qr || v.readyState < 2) continue; let t = null; try { if (D) { const r = await D.detect(v); t = r[0] && r[0].rawValue; } else { J = J || (await import('../lib/jsqr.js')).default; const s = Math.min(v.videoWidth, v.videoHeight); c.width = c.height = 420; x.drawImage(v, (v.videoWidth - s) / 2, (v.videoHeight - s) / 2, s, s, 0, 0, 420, 420); const r = (J.default || J)(x.getImageData(0, 0, 420, 420).data, 420, 420); t = r && r.data; } } catch (e) { D = null; } if (t && this.qr) { const m = String(t).split('#')[1], k = norm(m || ''); if (k.length === 4) { this.qr = 0; buzz(80); this.snd.play('go', .6); this.join(k); return; } } }
   }
   /* ---------- одиночка ---------- */
-  async solo(kind) { if (this.busy) return; this.busy = 1; try { if (!await this.enter()) return; const M = await import('./solo.js'); this.solo_ = this.solo_ || new M.Solo(this); if (kind) this.solo_.start(kind); else { this.go('ask'); this.solo_.menu(); } } finally { this.busy = 0; } }
+  async solo(kind) {
+    if (this.busy) return; if (!kind) { this.guard(); this.go('ask', true); this.snd.unlock(); menu(this); return; } this.busy = 1; const air = kind === 'air'; try { if (air) this.hush(); const M = this.solo_ = this.solo_ || new Solo(this); if (!await this.enter(!air, air && !(M.A && M.A.M.zhuk) ? () => M.load() : null)) return; M.start(kind); } finally { this.busy = 0; }
+  }
+  /** распознавание ещё собирается, а сейчас оно не нужно: останавливаем, чтобы картинка не дёргалась. Включится снова в меню */
+  hush() { if (this.eye.ok || !this.bp) return; if (this.eye.wk && this.eye.wk.terminate) this.eye.wk.terminate(); this.bp = null; this.warm = undefined; this.eye.main = 0; }
   /* ---------- кадр ---------- */
   env(on) { this.el = 0; if (!on && this.view) { this.view.env.amb = [.86, .88, .98]; this.view.env.paint(null); U.uAmb.value.set(1.55, 1.6, 1.95); U.uUp.value.set(-.35, .8, .5); U.uExp.value = 1.2; } }
   light() { const c = this.cam; c.light(); const a = c.amb, l = Math.max(.004, c.lum), k = Math.pow(l / .22, -.5); U.uAmb.value.set(...a.map(v => (v * .8 + l * .2) * 2.2 * k)); this.view.env.amb = a.map(v => Math.pow(Math.max(.02, v), .4545)); this.view.env.paint(c.v, c.v.videoWidth, c.v.videoHeight, this.rot ? -Math.PI / 2 : 0); U.uExp.value = Math.max(.75, Math.min(1.15, .82 + l * .9)); }

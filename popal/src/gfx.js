@@ -1,7 +1,7 @@
 // Рендер оружия и рук поверх камеры: загрузка моделей, материал, отражения из самой комнаты.
 import * as T from '../lib/three.js';
 import { detail, pattern, canvas } from './tex.js';
-export { T };
+export { T, V3 };
 const V3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const ver = u => u + (window.BUILD ? '?v=' + window.BUILD : '');
 // общее для всех материалов: свет комнаты
@@ -25,7 +25,7 @@ const FRAG = /* glsl */`
 precision highp float; precision highp sampler2DArray; varying vec2 vU; varying vec3 vN; varying vec3 vP; varying vec3 vO; varying vec3 vM; varying vec4 vC; varying vec4 vA;
 uniform sampler2DArray uDet; uniform float uT; uniform vec3 uA; uniform vec3 uB; uniform vec3 uC; uniform vec3 uD; uniform vec3 uE; uniform vec3 uG; uniform float uGk; uniform float uPs; uniform float uWear; uniform float uShine; uniform mat3 uRot;
 #ifndef HAND
-uniform sampler2D uMap; uniform sampler2D uPat; uniform sampler2D uScr;
+uniform sampler2D uMap; uniform sampler2D uPat; uniform sampler2D uScr; uniform float uHit;
 #endif
 ${LIGHT}
 void main(){
@@ -46,6 +46,7 @@ void main(){
     vec3 c = shade(N, vP, base, rough, metal, ao, 1.);
     if (code == 1.) c = uG * (1.15 + uGk * 2.6) + vec3(uGk * .4); else if (code == 2.) { c = texture(uScr, vU).rgb; c = c * c * 2.4 + envm(reflect(normalize(vP), N), 1.5) * .05; }
     else if (code == 3.) { vec3 V = normalize(-vP), G = normalize(uRot * vec3(vO.x * .20, (vO.y - 9.04) * .20, vO.z > 0. ? 1. : -1.)); vec3 r = reflect(-V, G); float f = pow(1. - max(dot(G, V), 0.), 3.); c = envm(r, 1.4) * mix(vec3(.95, .42, .86), vec3(.40, .72, 1.), smoothstep(-.25, .45, r.y + r.x * .5)) * (.22 + f) + vec3(.006, .010, .018); }
+    if (uHit > .004) c += uHit * vec3(1., .46, .26) * (.22 + pow(1. - clamp(dot(N, normalize(-vP)), 0., 1.), 2.) * 1.5);
   #endif
   gl_FragColor = vec4(toneOut(c), 1.);
 }`;
@@ -55,7 +56,7 @@ void main(){ vec3 V = normalize(-vP), N = normalize(vN); if (dot(N, V) < 0.) N =
 export const lin = h => { h = h.replace('#', ''); return V3(...[0, 2, 4].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2))); };
 export function material(o = {}) {
   return new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: o.lens ? LENS : FRAG, defines: o.hand ? { HAND: 1 } : {}, transparent: !!o.lens, depthWrite: !o.lens, side: o.lens ? T.DoubleSide : T.FrontSide, blending: o.lens ? T.CustomBlending : T.NoBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor,
-    uniforms: { ...U, uMap: { value: null }, uPat: { value: null }, uScr: { value: null }, uA: { value: V3(.3, .3, .3) }, uB: { value: V3(.1, .1, .1) }, uC: { value: V3(1, 1, 1) }, uD: { value: V3(.05, .05, .05) }, uE: { value: V3(.4, .8, .05) }, uG: { value: V3(.4, 1, .1) }, uGk: { value: 0 }, uPs: { value: 15 }, uWear: { value: 1 }, uShine: { value: .42 }, uRot: { value: new T.Matrix3() }, uSolid: { value: o.solid ? 1 : 0 } } });
+    uniforms: { ...U, uMap: { value: null }, uPat: { value: null }, uScr: { value: null }, uA: { value: V3(.3, .3, .3) }, uB: { value: V3(.1, .1, .1) }, uC: { value: V3(1, 1, 1) }, uD: { value: V3(.05, .05, .05) }, uE: { value: V3(.4, .8, .05) }, uG: { value: V3(.4, 1, .1) }, uGk: { value: 0 }, uPs: { value: 15 }, uWear: { value: 1 }, uShine: { value: .42 }, uRot: { value: new T.Matrix3() }, uSolid: { value: o.solid ? 1 : 0 }, uHit: { value: 0 } } });
 }
 /* ---------- окружение: студийный свет + то, что видит камера ---------- */
 export class Env {

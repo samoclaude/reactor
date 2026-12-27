@@ -1,6 +1,6 @@
 # «Попал!» — откуда что
 
-Пять стволов, перчатки, окраски, шейдеры, силуэты и анимация сделаны для этой игры кодом (Blender и three.js, скрипты в `tools/`). Чужих моделей и музыки нет.
+Пять стволов, три дрона, перчатки, окраски, шейдеры, силуэты и анимация сделаны для этой игры кодом (Blender и three.js, скрипты в `tools/`). Чужих моделей и музыки нет.
 
 ## Распознавание людей
 Всё считается внутри телефона, видео никуда не отправляется.
@@ -23,8 +23,10 @@
 - «Сункар» — battlestar10, CC BY 3.0, https://soundbible.com/1666-M1-Garand-Gunfire.html ; низ — bmlake, CC BY 3.0, https://freesound.org/people/bmlake/sounds/251617/
 - гильзы — FST180081, CC BY 4.0, https://freesound.org/people/FST180081/sounds/441806/ и https://freesound.org/people/FST180081/sounds/441809/
 - сухой щелчок — Rolly-SFX, CC0, https://freesound.org/people/Rolly-SFX/sounds/528708/
+- взрывы дронов — j1987, CC0, https://freesound.org/people/j1987/sounds/140727/ и unfa, CC0, https://freesound.org/people/unfa/sounds/352143/
 
 Остальное CC0, из наших прошлых игр:
 - попадания и взмахи — Kenney (Impact Sounds) и Pixabay; аплодисменты — dianadesim, https://freesound.org/s/130330/
 - сердце — patobottos, https://freesound.org/s/369017/ ; кнопка — ShJafari, https://freesound.org/s/747199/ ; отсчёт — Ultra-Edward, https://freesound.org/s/840450/
 - старт — LilMati, https://freesound.org/s/523094/ ; отказ — Jacco18, https://freesound.org/s/419023/ ; щит — JoelAudio, https://freesound.org/s/136542/ ; фонарик — Lunardrive, https://freesound.org/s/48979/
+- гул дронов: пылесос, ускоренный почти вдвое — brumbar, https://freesound.org/s/146200/ ; зарядка — Burningmonkey, https://freesound.org/s/322021/
