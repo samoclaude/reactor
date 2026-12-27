@@ -2,9 +2,8 @@
 export const MAX = 12;
 export const clean = v => Array.from(String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f\u007f|<>]/g, '').replace(/\s+/g, ' ').trim()).slice(0, MAX).join('').trim();
 export const or = (v, i) => clean(v) || `Игрок ${i + 1}`;
-// в записанных репликах вслух звучат только эти два имени, остальным кричим без имени
-const SAID = ['темирлан', 'ернур']; export const said = (n, i) => clean(n).toLowerCase() === SAID[i];
-export const short = n => (/^Игрок \d$/.test(n) ? 'И' + n.slice(-1) : Array.from(n.replace(/\s/g, '')).slice(0, 3).join('').toUpperCase());
+export const nameless = n => /^Игрок \d$/.test(n);
+export const short = n => (nameless(n) ? 'И' + n.slice(-1) : Array.from(n.replace(/\s/g, '')).slice(0, 3).join('').toUpperCase());
 // длинное имя в узком поле не обрезаем, а пишем мельче; пока его правят, размер обычный
 let cx = null; export function fit(e) { e.style.fontSize = ''; if (document.activeElement === e || !e.value || !e.clientWidth) return; const s = getComputedStyle(e), px = parseFloat(s.fontSize); cx = cx || document.createElement('canvas').getContext('2d'); cx.font = `${s.fontWeight} ${px}px ${s.fontFamily}`; const w = cx.measureText(e.value).width * 1.02 + 2; if (w > e.clientWidth) e.style.fontSize = Math.max(10.5, px * e.clientWidth / w).toFixed(1) + 'px'; }
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };

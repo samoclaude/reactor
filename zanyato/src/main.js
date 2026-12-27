@@ -6,7 +6,7 @@ import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { MAP, ORDER } from './map.js';
 import { LOOK } from './look.js';
-import { MAX, clean, or, said, fit, who as whoBox } from './names.js';
+import { MAX, clean, or, nameless, fit, who as whoBox } from './names.js';
 import { Net } from './net.js';
 import { Voices } from './voice.js';
 
@@ -55,10 +55,10 @@ const buzz = ms => { try { if (coarse && navigator.vibrate && G.mode !== 'menu')
 /* ---------- звуки событий ---------- */
 const floor = (x, z) => LK().step(x, z); const pan = x => x / 9;
 const VO = i => (i ? 'b_' : 'a_');
-const ALT = { long: 'out', open: 'out', five: 'busy', just: 'busy', opa: 'yes' }, TXT = { out: i => `${G.names[1 - i]}, выходи!`, busy: () => 'Занято!', yes: () => 'Есть!' };
+const ALT = { long: 'out', open: 'out', five: 'busy', just: 'busy', opa: 'yes' }, TXT = { out: i => (nameless(G.names[1 - i]) ? 'Выходи!' : `${G.names[1 - i]}, выходи!`), busy: () => 'Занято!', yes: () => 'Есть!' };
 function voice(i, k, text, v = .85) { const o = VO(i); if (!snd.own[o + k] && ALT[k] && snd.own[o + ALT[k]]) { k = ALT[k]; text = TXT[k](i); } say(i, text); snd.say(i, VO(i) + k, v, { pan: pan(view.hs ? view.hs[i].x : 0) }); }
-function nag(i) { // стучит в дверь и просит выйти
-  const o = G.names[1 - i], opn = i ? 'Открывай!' : 'Открывай давай!', L = [['out', `${o}, выходи!`], ['long', i ? 'Ты там живой вообще?!' : 'Ну сколько можно?!'], ['out', `${o}, выходи!`], ['open', opn]]; G.nag = ((G.nag === undefined ? -1 : G.nag) + 1) % 4; let [k, t] = L[G.nag]; if (k === 'out' && !said(o, 1 - i) && !snd.own[VO(i) + 'out']) { say(i, /^Игрок \d$/.test(o) ? opn : `${o}! ${opn}`); snd.say(i, VO(i) + 'open', .85); } else voice(i, k, t);
+function nag(i) { // стучит в дверь и просит открыть: вслух имён нет, имя видно только в облачке
+  const o = G.names[1 - i], t = i ? 'Открывай!' : 'Открывай давай!'; const n = G.nag = G.nag || [0, 0]; n[i] ^= 1; if (n[i]) voice(i, 'open', nameless(o) ? t : `${o}! ${t}`); else voice(i, 'long', i ? 'Ты там живой вообще?!' : 'Ну сколько можно?!');
 }
 function onEv(e) {
   const w = G.w, quiet = G.mode === 'menu', fx = view.fx, r = 1 - w.sitter, P = i => w.p[i]; const b = w.bot; if (e.k === 'phase' && e.ph === 'swap') fx.startTrail(); if (e.k === 'event' && e.type === 'dark') view.setPower(false); if (e.k === 'eventend' && e.type === 'dark') view.setPower(true);

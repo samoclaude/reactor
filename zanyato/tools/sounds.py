@@ -21,7 +21,7 @@ put('meow', fade(norm(load(ESC + '2-110011-A-5.wav', 0, 1.0), .24), b=.15), 56);
 def voice(f, pre, L):
     x = load(VO + f)
     for n, a, b in L: y = trim(x[int(max(0, a - .045) * SR):int((b + .03) * SR)], .03); put(pre + n, fade(norm(y, .27), .006, .04), 56)
-voice('a.wav', 'a_', [('out', .08, 1.5), ('long', 1.66, 3.05), ('open', 3.25, 4.42), ('busy', 4.56, 5.46), ('five', 5.6, 7.0), ('just', 7.12, 8.44), ('hey', 8.56, 9.78), ('ouch', 10.0, 10.6), ('yes', 10.88, 11.48), ('opa', 11.6, 12.48)])
-voice('b.wav', 'b_', [('out', .07, 1.44), ('long', 1.76, 3.14), ('open', 3.33, 4.18), ('busy', 4.32, 5.22), ('five', 5.35, 6.28), ('just', 6.4, 7.62), ('hey', 7.76, 9.06), ('ouch', 9.28, 10.06), ('yes', 10.24, 10.84), ('opa', 11.12, 12.08)])
+voice('a.wav', 'a_', [('long', 1.66, 3.05), ('open', 3.25, 4.42), ('busy', 4.56, 5.46), ('five', 5.6, 7.0), ('just', 7.12, 8.44), ('hey', 8.56, 9.78), ('ouch', 10.0, 10.6), ('yes', 10.88, 11.48), ('opa', 11.6, 12.48)])
+voice('b.wav', 'b_', [('long', 1.76, 3.14), ('open', 3.33, 4.18), ('busy', 4.32, 5.22), ('five', 5.35, 6.28), ('just', 6.4, 7.62), ('hey', 7.76, 9.06), ('ouch', 9.28, 10.06), ('yes', 10.24, 10.84), ('opa', 11.12, 12.08)])
 voice('c.wav', 'n_', [('stomp', .08, 1.36), ('quiet', 1.84, 2.8), ('post', 2.96, 4.0)])
 os.makedirs('data', exist_ok=True); open('data/sounds.js', 'w').write('// Записи настоящих звуков (CC0: Freesound, Kenney; Pixabay) и реплики (ElevenLabs). Источники — в CREDITS.md\nexport default {' + ',\n'.join(f'"{k}":"{base64.b64encode(v).decode()}"' for k, v in OUT.items()) + '};\n'); print(len(OUT), 'звуков', sum(map(len, OUT.values())) // 1024, 'КБ', {k: len(v) // 1024 for k, v in OUT.items() if len(v) > 9000})
