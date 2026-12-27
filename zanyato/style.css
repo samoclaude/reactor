@@ -147,6 +147,25 @@ a.cta{display:block;text-decoration:none}
 .rg.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .rc.big{grid-template-columns:96px minmax(0,1fr)}
 .rc.big img{width:96px;height:78px;object-fit:cover}
+/* имя и герой */
+.av{position:relative;display:block;width:42px;height:42px}
+.pen{position:absolute;right:-3px;bottom:-3px;width:19px;height:19px;border-radius:50%;background:var(--sun);display:grid;place-items:center;box-shadow:0 0 0 2px #231d45}
+.pen svg{width:12px;height:12px;fill:#241a00}
+.who:focus-within{box-shadow:inset 0 0 0 3px var(--sun)}
+.who:focus-within .pen{display:none}
+.who input::placeholder,.nmf input::placeholder{color:currentColor;opacity:.45}
+.who input:focus-visible{outline:0}
+.whob{display:grid;gap:10px}
+.nmf{display:grid;gap:6px;text-align:left}
+.nmf span{font:800 14px/1 var(--ui);color:#d9d1f0;padding-left:6px}
+.net .nmf input{height:54px;font:800 21px var(--ui);letter-spacing:0;text-transform:none;text-align:left;padding:0 18px}
+.nmf.ask input{box-shadow:0 0 0 4px var(--red);animation:nope .3s}
+@keyframes nope{25%{transform:translateX(-7px)}60%{transform:translateX(7px)}}
+.heros{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hero{--c:var(--p0);display:grid;justify-items:center;gap:4px;padding:9px 6px 10px;border-radius:20px;background:var(--card);box-shadow:inset 0 0 0 2px var(--line);font:800 14px/1.1 var(--ui);color:var(--dim)}
+.hero.b{--c:var(--p1)}
+.hero img{width:72px;height:72px;border-radius:50%;background:color-mix(in srgb,var(--c) 34%,#1b1637)}
+.hero.on{box-shadow:inset 0 0 0 3.5px var(--c);color:var(--ink)}
 /* правила */
 .rules{width:min(760px,100%);display:grid;gap:14px;padding-bottom:20px}
 .rules h1{margin:4px 0 0;font:400 34px/1.05 var(--disp);text-align:center}
@@ -186,6 +205,8 @@ kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:7px;backgr
 .vb.rec:before{content:"";width:18px;height:18px;border-radius:50%;background:var(--red);transition:border-radius .15s}
 .vr.on .rec:before{border-radius:4px}
 @media (orientation:landscape) and (max-height:560px){#menu{gap:8px;padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}#menu:not(.solid){grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:center;align-items:center;background:linear-gradient(90deg,rgba(20,17,43,.1) 34%,rgba(20,17,43,.88) 60%)}#menu.home{grid-template:'t b' 1fr 'm b' auto/minmax(0,1fr) minmax(0,1fr);align-content:stretch;column-gap:18px}#menu.home .top{grid-area:t}#menu.home .mapw{grid-area:m;align-self:end;width:min(400px,100%)}#menu.home .bot{grid-area:b;gap:9px}.mp{aspect-ratio:1/.92}.mp span{font-size:11.5px}.mdesc{font-size:13px}.chip{min-height:40px;padding:6px 11px;font-size:13px}.mini{gap:6px}.lock{font-size:min(5.5vw,60px)}.who input{font-size:clamp(13px,1.95vw,16px)}.cta{min-height:44px;padding:7px 14px}}
+@media (orientation:landscape) and (max-height:560px){.net{margin-top:0;gap:9px}.net h1{font-size:26px}.net.two{width:min(820px,100%);grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:22px;margin:auto 0}.net.two>*{grid-column:2}.net.two>h1{grid-column:1/-1}.net.two>.whob{grid-column:1;grid-row:2/span 7;align-content:start}.net.two>.whob+p{margin-top:2px}.net.two>input{height:48px}#menu.solid:has(.two){align-content:safe center}}
+@media (orientation:landscape) and (max-height:560px) and (max-width:740px){.who img,.av{width:34px;height:34px}.who{height:44px;gap:5px;padding:0 5px}.duo{gap:5px}.duo .ser{font-size:21px}.pen{width:16px;height:16px}.pen svg{width:10px;height:10px}}
 /* низкий экран: телефон на боку, в том числе когда картинку повернули мы сами */
 .low .box{padding:12px 16px;gap:9px}
 .low .box h2{font-size:22px}

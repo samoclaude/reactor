@@ -3,6 +3,7 @@
 import { T, shared, dynMat, probe } from './gfx.js';
 import { collide, pull, apples } from './sim.js';
 import { free } from './nav.js';
+import { short } from './names.js';
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, V = new T.Vector3(), Q = new T.Quaternion();
 const actors = w => [w.bot, ...w.p.filter((p, i) => i !== w.sitter)];
 class Toy { // то, что можно пнуть
@@ -15,12 +16,17 @@ class Toy { // то, что можно пнуть
 }
 class Life { constructor(v, P) { this.v = v; this.P = P; this.g = new T.Group(); } mesh(n, m) { return new T.Mesh(this.P[n].g, m); } mk(n) { const g = this.v.mk(n, null, this.P); this.g.add(g); return g; } update() {} occ() {} reset() {} noise() {} }
 
+// табличка с живым текстом: рисуется на холсте и висит в сцене
+function plate(g, w, h, W, H, x, y, z, ry, draw) { const c = document.createElement('canvas'); c.width = W; c.height = H; const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t })); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return { m, set(...a) { const q = c.getContext('2d'); q.clearRect(0, 0, W, H); draw(q, W, H, ...a); t.needsUpdate = true; } }; }
+const UI = '800 PXpx Onest, system-ui, sans-serif', DG = '400 PXpx "Dela Gothic One", "Arial Black", sans-serif', put = (q, t, x, y, px, col, al = 'left', f = UI, max) => { q.font = f.replace('PX', px); q.fillStyle = col; q.textAlign = al; q.textBaseline = 'middle'; q.fillText(t, x, y, max); };
+
 /* ---------- квартира ---------- */
 export class FlatLife extends Life {
-  constructor(v, P) { super(v, P); this.ball = new Toy(v, this.mk('ball'), 5.9, 3.1, .17); const cm = this.cm = dynMat({ rimK: .3, rim: [1, .8, .6] }), c = this.cat = new T.Group(); c.add(this.mesh('cat_body', cm)); this.head = this.mesh('cat_head', cm); this.head.position.set(...P.cat_head.p); c.add(this.head); this.tail = this.mesh('cat_tail', cm); this.tail.position.set(.09, 0, -.16); c.add(this.tail); c.position.set(-7.58, 1.865, -4.1); c.rotation.y = .55; c.scale.setScalar(1.25); this.g.add(c); this.ly = this.lx = 0; }
+  constructor(v, P) { super(v, P); this.ball = new Toy(v, this.mk('ball'), 5.9, 3.1, .17); const cm = this.cm = dynMat({ rimK: .3, rim: [1, .8, .6] }), c = this.cat = new T.Group(); c.add(this.mesh('cat_body', cm)); this.head = this.mesh('cat_head', cm); this.head.position.set(...P.cat_head.p); c.add(this.head); this.tail = this.mesh('cat_tail', cm); this.tail.position.set(.09, 0, -.16); c.add(this.tail); c.position.set(-7.58, 1.865, -4.1); c.rotation.y = .55; c.scale.setScalar(1.25); this.g.add(c); this.ly = this.lx = 0; this.tv = plate(this.g, .5296, .0852, 420, 68, 4.3201, 1.1975, -4.2982, 0, (q, W, H, n, s) => { q.fillStyle = '#0f1226'; q.fillRect(0, 0, W, H); put(q, short(n[0]), 100, 36, 42, '#ffb27a', 'center', UI, 150); put(q, `${s[0]}:${s[1]}`, W / 2, 36, 42, '#fff', 'center', UI, 110); put(q, short(n[1]), W - 100, 36, 42, '#7fe3f7', 'center', UI, 150); }); }
+  board(n, s) { this.tv.set(n, s); }
   update(w, dt, pow) {
     this.ball.step(w, dt, b => { if (!(b.x > 7.3 && b.z > 2.5 && b.z < 3.8 && b.y < .85)) { if (b.x < 7) this.goal = 0; return false; } if (!this.goal && b.vx > .4) { this.goal = 1; this.v.fx.confetti(7.6, .4, 3.15, 36); this.v.sfx('goal'); } b.vx *= Math.exp(-7 * dt); b.vz *= Math.exp(-7 * dt); if (b.x > 7.72) b.x = 7.72; return true; });
-    const c = this.cat.position, tg = w.bot, k = 1 - Math.exp(-5 * dt), t = this.v.t; let ya = Math.atan2(tg.x - c.x, tg.z - c.z) - this.cat.rotation.y; ya = clamp(Math.atan2(Math.sin(ya), Math.cos(ya)), -1.1, 1.1); this.ly += (ya - this.ly) * k; this.lx += (clamp(1.6 / (hyp(tg.x - c.x, tg.z - c.z) + .5), .1, .6) - this.lx) * k; this.head.rotation.set(this.lx, this.ly, Math.sin(t * 1.1) * .05, 'YXZ'); this.tail.rotation.y = Math.sin(t * 1.7) * .35 - .3; probe(-7.4, -3.4, this.cm.uniforms.uProbe.value, pow);
+    const c = this.cat.position, tg = w.bot, k = 1 - Math.exp(-5 * dt), t = this.v.t; let ya = Math.atan2(tg.x - c.x, tg.z - c.z) - this.cat.rotation.y; ya = clamp(Math.atan2(Math.sin(ya), Math.cos(ya)), -1.1, 1.1); this.ly += (ya - this.ly) * k; this.lx += (clamp(1.6 / (hyp(tg.x - c.x, tg.z - c.z) + .5), .1, .6) - this.lx) * k; this.head.rotation.set(this.lx, this.ly, Math.sin(t * 1.1) * .05, 'YXZ'); this.tail.rotation.y = Math.sin(t * 1.7) * .35 - .3; probe(-7.4, -3.4, this.cm.uniforms.uProbe.value, pow); this.tv.m.material.color.setScalar(pow);
   }
   noise(w, dt, r) { const c = this.cat.position, q = w.bot; this.ct = (this.ct || 0) - dt; if (this.ct > 0) return; const cry = (t, k) => { this.v.sfx('cry', t, c, k); this.ct = 14; }; if (hyp(q.x - c.x, q.z - c.z) < 2 && hyp(q.vx, q.vz) > 2.2) cry('Шшш!', 'hiss'); else if (r && hyp(r.x - c.x, r.z - c.z) < 1.9) cry('Мяу', 'meow'); }
   occ(put) { put(this.ball.x, this.ball.y, this.ball.z, .17); }
@@ -71,8 +77,10 @@ void main(){ vec2 q = u; if (gl > .5) { float r = floor(q.y * 9.); q.x = fract(q
   else if (k < 2.) { float a = n(q * 7. + s); c = mix(vec3(.08, .3, .16), vec3(.16, .46, .2), a); c = mix(c, vec3(.5, .42, .26), smoothstep(.07, .03, abs(q.y - q.x * .8 - .08 - .06 * sin(q.x * 7.)))); for (float i = 0.; i < 7.; i++) { vec2 p = vec2(.5 + .36 * sin(t * (.3 + i * .07) + i * 2. + s), .5 + .34 * cos(t * (.24 + i * .05) + i * 3.)); c = mix(c, i < 3. ? vec3(.25, .75, 1.) : vec3(1., .3, .25), smoothstep(.035, .02, length(q - p))); } c = mix(c, vec3(.07, .06, .14), step(q.y, .12)); c = mix(c, vec3(.3, .9, .5), step(abs(q.y - .06), .02) * step(q.x, .35 + .25 * sin(t * .4 + s))); }
   else { float y = max(.001, .55 - q.y), z = .22 / y + t * 3.4; c = q.y > .55 ? mix(vec3(.98, .35, .6), vec3(.16, .1, .42), (q.y - .55) * 2.2) : mix(vec3(.1, .08, .2), vec3(.2, .12, .34), step(.5, fract(z * .5))); float cx = (q.x - .5 - .1 * sin(t * .5 + s) * (1. - y * 1.8)) / (y * 1.5 + .02); if (q.y < .55) { c = mix(c, vec3(.13, .13, .17), step(abs(cx), .5)); c = mix(c, vec3(1.), step(abs(cx), .02) * step(.5, fract(z))); c = mix(c, vec3(.2, .95, 1.), step(abs(abs(cx) - .5), .03)); } vec2 p = q - vec2(.5 + .08 * sin(t * 1.3 + s), .14); if (abs(p.x) < .1 && abs(p.y) < .06) c = vec3(1., .8, .15); if (abs(p.x) < .06 && abs(p.y - .06) < .035) c = vec3(.15, .16, .3); }
   float v = smoothstep(0., .04, min(min(u.x, 1. - u.x), min(u.y, 1. - u.y))); c *= v * (.94 + .06 * sin(u.y * 150.)); gl_FragColor = vec4(min(c * 1.12, 1.), 1.); }` }); const o = new T.Mesh(g, m); o.frustumCulled = false; this.g.add(o);
+    this.top = plate(this.g, .9, .6, 600, 400, -7.954, 1.3, -3.9, PI / 2, (q, W, H, n, s) => { q.fillStyle = '#10232b'; q.fillRect(0, 0, W, H); put(q, 'ТОП НЕДЕЛИ', W / 2, 58, 56, '#8bff7a', 'center', DG, W - 40); const L = [[n[0], s[0], '#ffb27a'], [n[1], s[1], '#7fe3f7']]; if (s[1] > s[0]) L.reverse(); L.push(['admin', 0, '#fff']); L.forEach(([t, v, c], i) => { const y = 150 + i * 84; put(q, i === 1 && s[0] === s[1] ? 1 : i + 1, 38, y, 50, '#fff'); put(q, t, 92, y, 50, c, 'left', UI, 350); put(q, v, W - 36, y, 50, '#ffcf3f', 'right'); }); });
   }
-  update(w, dt) { for (const c of this.ch) c.step(w, dt); const l = w.event && w.event.type === 'lag' && w.event.t > .5; if (!l || Math.random() < .12) this.st.value += dt * (l ? 3 : 1); this.gl.value = l ? 1 : 0; }
+  board(n, s) { this.top.set(n, s); }
+  update(w, dt) { for (const c of this.ch) c.step(w, dt); const l = w.event && w.event.type === 'lag' && w.event.t > .5; if (!l || Math.random() < .12) this.st.value += dt * (l ? 3 : 1); this.gl.value = l ? 1 : 0; this.top.m.material.color.setScalar(.12 + .78 * this.v.pow); }
   occ(put) { for (const c of this.ch) put(c.x, .34, c.z, .26); }
 }
 

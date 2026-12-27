@@ -3,6 +3,7 @@
 // Пылесосом управляет сидящий, его движение приходит по сети и дорисовывается вперёд на задержку.
 import { newMatch, step, setPhase, seat, stepRunner, collide, fall, use, emit, apples, R, MODES } from './sim.js';
 import { LOOK } from './look.js';
+import { clean, or, who } from './names.js';
 import { MAP } from './map.js';
 const URL_ = 'https://ulfqprrjdyycznobirxw.supabase.co';
 const PUB = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVsZnFwcnJqZHl5Y3pub2Jpcnh3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTg4NTMsImV4cCI6MjEwOTM3NDg1M30.zIjRlMNnqg59jZRprHcCoIkoBiIis45vw5vP4bhF_tc'; // публичный ключ (anon), такой же лежит в остальных играх
@@ -26,21 +27,24 @@ export class Net {
   btn(t, sub, c, f) { const b = el('button', 'cta ' + (c || ''), t); if (sub) b.append(el('small', '', sub)); b.addEventListener('click', () => { this.G.snd.unlock(); f(b); }); return b; }
   open() {
     if (inClaude()) { const a = el('a', 'cta', 'Открыть на сайте'); a.href = 'https://samoclaude.github.io/reactor/zanyato/'; a.target = '_blank'; a.rel = 'noopener'; a.append(el('small', '', 'samoclaude.github.io/reactor/zanyato')); this.screen(el('h1', '', 'Онлайн'), el('p', '', 'Здесь, внутри Claude, связь между телефонами закрыта. С двух телефонов играйте на сайте: там же записываются свои голоса.'), a, this.btn('Назад', '', 'alt', () => this.G.home())); return; }
-    if (this.link) { const c = this.link; this.link = null; this.join(c); return; }
-    const S = this.S, row = el('div', 'row'), pick = () => { row.textContent = ''; for (const i of [0, 1]) { const b = this.btn(S.names[i], '', S.me === i ? '' : 'alt', () => { S.me = i; this.save(); pick(); }); const im = el('img'); im.src = this.G.pics['h' + i]; im.alt = ''; im.width = im.height = 76; im.style.cssText = 'display:block;margin:0 auto 4px;border-radius:50%'; b.prepend(im); row.append(b); } }; pick();
-    const inp = el('input'); inp.id = 'joinCode'; inp.placeholder = 'КОД'; inp.maxLength = 6; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Код комнаты'); const go = () => { const c = norm(inp.value); if (c.length === 4) { this.G.full(); this.join(c); } else inp.focus(); }; inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-    this.screen(el('h1', '', 'Онлайн'), el('p', '', 'Кто ты?'), row, this.btn('Создать комнату', 'и отправить ссылку', '', () => this.create()), el('p', '', 'или войди по коду'), inp, this.btn('Войти', '', 'alt', go), this.btn('Назад', '', 'off', () => this.G.home()));
+    const S = this.S, link = this.link; if (link && clean(S.name)) { this.link = null; this.join(link); return; }
+    if (link) { // пришёл по ссылке первый раз: спросить только имя
+      const enter = () => { if (!W.ok()) return; this.link = null; this.G.full(); this.join(link); }, W = who(S, this.G.pics, () => this.save(), { nohero: true, enter }); this.screen(el('h1', '', 'Тебя зовут играть'), W.box, this.btn('Войти в комнату', link, '', enter), this.btn('Назад', '', 'off', () => { this.link = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} this.G.home(); })); return;
+    }
+    const W = who(S, this.G.pics, () => this.save());
+    const inp = el('input'); inp.id = 'joinCode'; inp.placeholder = 'КОД'; inp.maxLength = 6; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Код комнаты'); const go = () => { const c = norm(inp.value); if (c.length === 4) { if (!W.ok()) return; this.G.full(); this.join(c); } else inp.focus(); }; inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    this.screen(el('h1', '', 'Онлайн'), W.box, this.btn('Создать комнату', 'и отправить ссылку', '', () => { if (W.ok()) this.create(); }), el('p', '', 'или войди по коду'), inp, this.btn('Войти', '', 'alt', go), this.btn('Назад', '', 'off', () => this.G.home())).classList.add('two');
   }
   save() { try { localStorage.setItem('zanyato1', JSON.stringify(this.S)); } catch (e) {} }
   url() { return location.origin + location.pathname + '#' + this.code; }
   lobby() {
-    if (!this.on || this.playing) return; const both = this.room && this.room.seats.every(Boolean); const t = this.err || (this.st === 'connecting' ? 'Подключаюсь…' : this.st === 'lost' ? 'Связь пропала, подключаюсь снова…' : !this.room ? 'Ищу комнату…' : both ? (this.loading ? `Загружаю карту: ${LOOK[this.loading].name.toLowerCase()}…` : 'Брат зашёл, начинаем!') : 'Ждём брата. Отправь ему ссылку или продиктуй код.');
+    if (!this.on || this.playing) return; const both = this.room && this.room.seats.every(Boolean); const t = this.err || (this.st === 'connecting' ? 'Подключаюсь…' : this.st === 'lost' ? 'Связь пропала, подключаюсь снова…' : !this.room ? 'Ищу комнату…' : both ? (this.loading ? `Загружаю карту: ${LOOK[this.loading].name.toLowerCase()}…` : `${or(this.room.names[1 - this.me()], 1 - this.me())} уже здесь, начинаем!`) : 'Ждём второго игрока. Отправь ему ссылку или продиктуй код.');
     const k = [el('h1', '', 'Комната'), el('div', 'code', this.code), el('p', '', t)]; if (this.room && !this.err) k.push(el('p', 'mdesc', `${this.room.map === 'cup' ? 'Турнир: каждый раз новая карта, до трёх побед' : LOOK[this.room.map].name}, режим «${this.room.rule === 'any' ? 'Сюрприз' : MODES[this.room.rule].name}»`)); if (this.host && !both && !this.err) k.push(this.btn(navigator.share ? 'Отправить ссылку' : 'Скопировать ссылку', '', '', b => this.share(b))); k.push(this.btn('Выйти', '', 'off', () => { this.leave(); this.G.home(); })); this.screen(...k);
   }
   async share(b) { const url = this.url(); if (navigator.share) { try { await navigator.share({ title: 'Занято!', text: `Заходи, кто дольше просидит? Код ${this.code}`, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(url); b.textContent = 'Ссылка скопирована'; } catch (e) { b.textContent = url; b.style.userSelect = 'text'; } }
 
   /* ---------- связь ---------- */
-  create() { this.G.full(); this.reset(); const me = this.S.me; this.host = true; this.on = true; this.code = rnd(4); const seats = [null, null]; seats[me] = this.id; this.room = { seats, host: this.id, names: this.S.names.slice(), target: this.S.target, map: this.S.map, rule: this.S.rule, n: 0 }; this.G.cup = null; this.connect(); }
+  create() { this.G.full(); this.reset(); const me = this.S.me; this.host = true; this.on = true; this.code = rnd(4); const seats = [null, null], names = ['', '']; seats[me] = this.id; names[me] = or(this.S.name, me); this.room = { seats, host: this.id, names, target: this.S.target, map: this.S.map, rule: this.S.rule, n: 0 }; this.G.cup = null; this.connect(); }
   join(c) { this.reset(); this.on = true; this.code = c; this.connect(); }
   async connect() {
     this.st = 'connecting'; try { history.replaceState(null, '', '#' + this.code); } catch (e) {} if (this.tab) this.tab.postMessage(this.id); this.lobby();
@@ -52,16 +56,16 @@ export class Net {
   }
   leave() { const ch = this.ch; this.voiced = null; if (this.on && this.G.vox) this.G.vox.all(); if (this.on) this.send('bye'); this.reset(); if (ch) { try { this.sb.removeChannel(ch); } catch (e) {} } const o = $('#stall'); if (o) o.remove(); if (!inClaude()) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
   send(t, d) { if (!this.ch) return; try { const p = this.ch.send({ type: 'broadcast', event: 'm', payload: { t, f: this.id, ...d } }); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
-  hello() { this.send('hello', { v: V, name: this.S.names[this.S.me], me: this.S.me, n: this.n }); }
+  hello() { this.send('hello', { v: V, name: clean(this.S.name), me: this.S.me, n: this.n }); }
   beat() {
-    if (!this.on) return; this.send('ping', { a: now() }); if (this.want) this.send('load', this.want); if (!this.room || !this.room.seats.every(Boolean)) { this.hello(); if (!this.host && !this.err && now() - this.t0 > 9000) { this.err = 'Комната не найдена. Возможно, брат вышел. Попроси новый код.'; this.lobby(); } if (this.st === 'connecting' && now() - this.t0 > 12000) { this.err = 'Не получается подключиться. Проверь интернет.'; this.lobby(); } }
+    if (!this.on) return; this.send('ping', { a: now() }); if (this.want) this.send('load', this.want); if (!this.room || !this.room.seats.every(Boolean)) { this.hello(); if (!this.host && !this.err && now() - this.t0 > 9000) { this.err = 'Комната не найдена. Возможно, хозяин вышел. Попроси новый код.'; this.lobby(); } if (this.st === 'connecting' && now() - this.t0 > 12000) { this.err = 'Не получается подключиться. Проверь интернет.'; this.lobby(); } }
   }
   hear(m) {
     if (!m.t || m.f === this.id) return; if (this.room && this.room.seats.includes(m.f)) { this.seen = now(); this.peer = m.f; }
     switch (m.t) {
       case 'ping': this.send('pong', { a: m.a, b: now(), to: m.f }); break;
       case 'pong': { if (m.to !== this.id) break; const r = now() - m.a; if (r < this.best * 1.25 || r < this.rtt * 1.1) { this.best = Math.min(this.best * 1.02, r); this.off = m.b - (m.a + now()) / 2; } this.rtt += (r - this.rtt) * .3; break; }
-      case 'hello': if (!this.room || !(this.host || (this.playing && this.room.seats.includes(m.f)))) break; { const R_ = this.room; if (m.v !== V) { this.send('no', { to: m.f, why: 'Разные версии игры. Обновите страницу оба.' }); break; } let k = R_.seats.indexOf(m.f); if (k < 0) { k = R_.seats.indexOf(null); if (k < 0) { if (this.peer && now() - this.seen > 15000) k = R_.seats.indexOf(this.peer); else { this.send('no', { to: m.f, why: 'В комнате уже двое.' }); break; } } R_.seats[k] = m.f; if (m.name && m.me === k) R_.names[k] = String(m.name).slice(0, 10); this.peer = m.f; this.seen = now(); } this.send('room', { room: R_, to: m.f, w: this.playing ? this.full() : null }); if (this.playing) { this.voiced = null; this.shareVoice(); } if (this.host && !this.playing && R_.seats.every(Boolean)) { this.lobby(); clearTimeout(this.go); this.go = setTimeout(() => { if (this.on && !this.playing) this.launch(); }, 900); } } break;
+      case 'hello': if (!this.room || !(this.host || (this.playing && this.room.seats.includes(m.f)))) break; { const R_ = this.room; if (m.v !== V) { this.send('no', { to: m.f, why: 'Разные версии игры. Обновите страницу оба.' }); break; } let k = R_.seats.indexOf(m.f); if (k < 0) { k = R_.seats.indexOf(null); if (k < 0) { if (this.peer && now() - this.seen > 15000) k = R_.seats.indexOf(this.peer); else { this.send('no', { to: m.f, why: 'В комнате уже двое.' }); break; } } R_.seats[k] = m.f; R_.names[k] = or(m.name, k); this.peer = m.f; this.seen = now(); } this.send('room', { room: R_, to: m.f, w: this.playing ? this.full() : null }); if (this.playing) { this.voiced = null; this.shareVoice(); } if (this.host && !this.playing && R_.seats.every(Boolean)) { this.lobby(); clearTimeout(this.go); this.go = setTimeout(() => { if (this.on && !this.playing) this.launch(); }, 900); } } break;
       case 'room': if (m.to !== this.id || (this.host && this.room)) break; this.room = m.room; this.host = m.room.host === this.id; this.err = ''; this.peer = m.f; this.seen = now(); if (m.w && !this.playing) { if (this.G.view.ready(m.w.map)) this.restore(m.w); else { this.loading = m.w.map; this.lobby(); this.G.view.fetch(m.w.map).then(() => { this.loading = null; if (this.on && !this.playing) this.send('need'); }, () => { this.err = 'Карта не загрузилась. Проверь интернет.'; this.lobby(); }); } } this.lobby(); break;
       case 'v': if (this.room && this.G.vox) this.G.vox.heard(1 - this.me(), m.k, m.d); break;
       case 'need': if (this.playing) this.send('room', { room: this.room, to: m.f, w: this.full() }); break;
@@ -90,7 +94,7 @@ export class Net {
   shareVoice() { const V = this.G.vox; if (!V || this.voiced === this.peer) return; this.voiced = this.peer; V.mine(this.me()).forEach(([k, d], i) => setTimeout(() => { if (this.on) this.send('v', { k, d }); }, 150 + i * 220)); }
   rematch() { this.mine = true; this.send('again', { n: this.n }); this.tryAgain(); }
   tryAgain() { if (this.mine && this.again && this.host) { this.launch(); } else if (this.mine && !this.host) this.send('again', { n: this.n }); }
-  gone() { this.playing = false; const G = this.G; G.toMenu(); this.screen(el('h1', '', 'Брат вышел'), el('p', '', 'Игра закончилась раньше времени.'), this.btn('В меню', '', '', () => G.home())); }
+  gone() { this.playing = false; const G = this.G; G.toMenu(); this.screen(el('h1', '', 'Соперник вышел'), el('p', '', 'Игра закончилась раньше времени.'), this.btn('В меню', '', '', () => G.home())); }
   note(e) { this.evOut.push([++this.evId, e]); if (this.evOut.length > 14) this.evOut.shift(); if (!CALM.includes(e.k)) this.hot = true; }
 
   // полный снимок мира — для старшего и для вернувшегося
@@ -129,7 +133,7 @@ export class Net {
     const before = w.ev.length; if (w.phase === 'count') { const left = (this.at - now()) / 1000; w.pt = Math.max(0, 3 - left); if (left <= 0) setPhase(w, 'race'); }
     else if (w.phase === 'race') { w.t += dt; w.pt += dt; this.race(inp, dt); }
     else { const sit = w.sitter === me; w.remote = sit ? 'runner' : 'bot'; w.auth = !sit; if (sit && inp[me].b) { if (w.p[me].item && w.bot.stun <= 0) this.un++; inp[me].b = false; } inp[1 - me] = { x: 0, z: 0, a: false, b: false }; if (w.phase === 'play') this.remote(dt); const tn = w.turn, ph = w.phase; step(w, inp, dt); if (sit && w.phase === 'play') { for (const f of w.fly) { f.x += f.vx * dt; f.z += f.vz * dt; } for (const s of w.spots) s.t += dt; if (w.event) { const e = w.event; e.t += dt; if (e.type === 'apples') for (const q of apples(e.a)) if (e.t >= q.t && e.t - dt < q.t) this.inb.push({ k: 'apple', x: q.x, z: q.z }); } if (w.parcel) w.parcel.t += dt; const k = w.key; if (k.s === 'air') { k.vy -= 14 * dt; k.x += k.vx * dt; k.z += k.vz * dt; k.y = Math.max(0, k.y + k.vy * dt); } w.door.prog += (this.dp - w.door.prog) * Math.min(1, dt * 14); } if (w.turn !== tn || w.phase !== ph) { this.rem = null; this.lastQ = -1; this.unIn = this.un = 0; this.hot = true; this.dp = 0; this.seen = Math.max(this.seen, now() - 800); } }
-    // свои события — брату
+    // свои события — сопернику
     for (let i = before; i < w.ev.length; i++) { const e = w.ev[i]; if (e.k === 'phase' || e.k === 'shove' || e.k === 'apple') continue; if ((w.phase === 'swap' || w.phase === 'enter') && (e.k === 'slam' || e.k === 'thump' || e.k === 'go')) continue; if (e.k === 'go') continue; const mine = w.phase === 'race' || w.phase === 'count' || w.auth || ['dash', 'wall', 'bonk', 'charge', 'full', 'nodash'].includes(e.k); if (mine && e.k !== 'nodash') this.note(e); }
     if (this.inb.length) { w.ev.push(...this.inb); this.inb.length = 0; } this.out(dt);
   }
@@ -139,5 +143,5 @@ export class Net {
     const boss = w.sitter !== me || ((w.phase === 'enter') && this.host) || (w.phase === 'swap'); if (boss) this.send('s', { q, n, r: w.sitter !== me ? this.body(w.p[me]) : null, ...this.pack() });
     if (w.sitter === me && w.phase === 'play') { const b = w.bot; this.send('b', { q, n, tn: w.turn, b: [r2(b.x), r2(b.z), r2(b.vx), r2(b.vz), r2(b.fx), r2(b.fz), r2(Math.max(0, b.dash)), r2(b.cd), r2(b.bat), r2(b.tea), b.charging ? 1 : 0, r2(b.stun), b.how], bn: this.bsIn, un: this.un, ev: this.evOut }); }
   }
-  wait(on) { if (on === this.stall) return; this.stall = on; let o = $('#stall'); if (on) { if (!o) { o = el('div'); o.id = 'stall'; o.setAttribute('data-ui', ''); o.style.cssText = 'position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:rgba(14,11,32,.72);font:800 19px var(--ui);text-align:center;padding:16px'; const x = this.btn('Выйти', '', 'alt', () => this.G.toMenu()); o.append(el('span', '', 'Связь с братом пропала. Ждём…'), x); $('#stage').append(o); } } else if (o) o.remove(); }
+  wait(on) { if (on === this.stall) return; this.stall = on; let o = $('#stall'); if (on) { if (!o) { o = el('div'); o.id = 'stall'; o.setAttribute('data-ui', ''); o.style.cssText = 'position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:rgba(14,11,32,.72);font:800 19px var(--ui);text-align:center;padding:16px'; const x = this.btn('Выйти', '', 'alt', () => this.G.toMenu()); o.append(el('span', '', 'Связь с соперником пропала. Ждём…'), x); $('#stage').append(o); } } else if (o) o.remove(); }
 }
