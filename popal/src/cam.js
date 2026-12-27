@@ -26,7 +26,11 @@ export class Cam {
   /** квадрат вокруг человека: x, y, s — в долях экрана игры (x по ширине, y и s по высоте) */
   async crop(x, y, s, asp) { const v = this.v, k = Math.max(this.pw / v.videoWidth, this.ph / v.videoHeight) * this.z, SW = this.rot ? this.ph : this.pw, SH = this.rot ? this.pw : this.ph; const dx = (x - .5) * SW / k, dy = (y - .5) * SH / k, S = s * SH / k; const cx = v.videoWidth / 2 + (this.rot ? -dy : dx), cy = v.videoHeight / 2 + (this.rot ? dx : dy); const off = typeof OffscreenCanvas !== 'undefined', c = off ? new OffscreenCanvas(256, 256) : Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), g = c.getContext('2d'); if (this.rot) g.setTransform(0, -256 / S, 256 / S, 0, 0, 256); else g.setTransform(256 / S, 0, 0, 256 / S, 0, 0); g.drawImage(v, S / 2 - cx, S / 2 - cy); return off ? c.transferToImageBitmap() : createImageBitmap(c); }
   /** свет в комнате: средний цвет (линейный) и яркость */
-  light() { if (!this.on || this.v.readyState < 2) return; try { this.x.drawImage(this.v, 0, 0, 16, 9); const d = this.x.getImageData(0, 0, 16, 9).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += Math.pow(d[i] / 255, 2.2); g += Math.pow(d[i + 1] / 255, 2.2); b += Math.pow(d[i + 2] / 255, 2.2); } const n = d.length / 4, a = [r / n, g / n, b / n]; const k = this.n++ ? .3 : 1; this.amb = this.amb.map((v, i) => v + (a[i] - v) * k); this.lum = this.amb[0] * .3 + this.amb[1] * .59 + this.amb[2] * .11; } catch (e) {} }
+  light() {
+    if (!this.on || this.v.readyState < 2 || this.lb) return; const sum = s => { this.x.drawImage(s, 0, 0, 16, 9); const d = this.x.getImageData(0, 0, 16, 9).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += Math.pow(d[i] / 255, 2.2); g += Math.pow(d[i + 1] / 255, 2.2); b += Math.pow(d[i + 2] / 255, 2.2); } const n = d.length / 4, a = [r / n, g / n, b / n]; const k = this.n++ ? .3 : 1; this.amb = this.amb.map((v, i) => v + (a[i] - v) * k); this.lum = this.amb[0] * .3 + this.amb[1] * .59 + this.amb[2] * .11; };
+    // уменьшает кадр видеокарта: тянуть его целиком ради шестнадцати точек — это заметный рывок картинки
+    if (!this.noRs && this.n) { this.lb = 1; createImageBitmap(this.v, { resizeWidth: 16, resizeHeight: 9, resizeQuality: 'low' }).then(b => { sum(b); b.close(); }).catch(() => { this.noRs = 1; }).then(() => { this.lb = 0; }); } else try { sum(this.v); } catch (e) {}
+  }
 }
 /* ---------- датчики поворота ---------- */
 export class Motion {

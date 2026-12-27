@@ -14,30 +14,30 @@
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://samoclaude.github.io/reactor/popal/cover.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=1.1">
+<link rel="stylesheet" href="style.css?v=1.2">
 <!-- ?v= у модулей, чтобы браузер не брал старые из кэша: версию меняет tools/site.py. У моделей распознавания версия своя, в src/det.js -->
 <script type="importmap">
 { "imports": {
-  "./src/audio.js": "./src/audio.js?v=1.1",
-  "./src/cam.js": "./src/cam.js?v=1.1",
-  "./src/det.js": "./src/det.js?v=1.1",
-  "./src/eye.js": "./src/eye.js?v=1.1",
-  "./src/fight.js": "./src/fight.js?v=1.1",
-  "./src/gfx.js": "./src/gfx.js?v=1.1",
-  "./src/guns.js": "./src/guns.js?v=1.1",
-  "./src/main.js": "./src/main.js?v=1.1",
-  "./src/net.js": "./src/net.js?v=1.1",
-  "./src/rules.js": "./src/rules.js?v=1.1",
-  "./src/solo.js": "./src/solo.js?v=1.1",
-  "./src/tex.js": "./src/tex.js?v=1.1",
-  "./src/ui.js": "./src/ui.js?v=1.1",
-  "./src/view.js": "./src/view.js?v=1.1",
-  "./lib/jsqr.js": "./lib/jsqr.js?v=1.1",
-  "./lib/qr.js": "./lib/qr.js?v=1.1",
-  "./lib/tf.js": "./lib/tf.js?v=1.1",
-  "./lib/three.js": "./lib/three.js?v=1.1" } }
+  "./src/audio.js": "./src/audio.js?v=1.2",
+  "./src/cam.js": "./src/cam.js?v=1.2",
+  "./src/det.js": "./src/det.js?v=1.2",
+  "./src/eye.js": "./src/eye.js?v=1.2",
+  "./src/fight.js": "./src/fight.js?v=1.2",
+  "./src/gfx.js": "./src/gfx.js?v=1.2",
+  "./src/guns.js": "./src/guns.js?v=1.2",
+  "./src/main.js": "./src/main.js?v=1.2",
+  "./src/net.js": "./src/net.js?v=1.2",
+  "./src/rules.js": "./src/rules.js?v=1.2",
+  "./src/solo.js": "./src/solo.js?v=1.2",
+  "./src/tex.js": "./src/tex.js?v=1.2",
+  "./src/ui.js": "./src/ui.js?v=1.2",
+  "./src/view.js": "./src/view.js?v=1.2",
+  "./lib/jsqr.js": "./lib/jsqr.js?v=1.2",
+  "./lib/qr.js": "./lib/qr.js?v=1.2",
+  "./lib/tf.js": "./lib/tf.js?v=1.2",
+  "./lib/three.js": "./lib/three.js?v=1.2" } }
 </script>
-<script>window.BUILD = '1.1'; window.HUB = '../games/';</script>
+<script>window.BUILD = '1.2'; window.HUB = '../games/';</script>
 </head>
 <body>
 <video id="cam" playsinline muted hidden></video>
@@ -67,7 +67,7 @@
   <div id="sheet" hidden></div>
   <div id="turn" hidden></div>
 </div>
-<script type="module" src="./src/main.js?v=1.1"></script>
+<script type="module" src="./src/main.js?v=1.2"></script>
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {}));</script>
 </body>
 </html>
