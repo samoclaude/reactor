@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Попал!</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2A33F5">
+<meta name="description" content="Лазертаг через камеру телефона: твоя комната — арена, телефон — бластер.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232A33F5'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23fff' stroke-width='7'/%3E%3Cpath d='M32 6v14M32 44v14M6 32h14M44 32h14' stroke='%23C6F52B' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta property="og:title" content="Попал!">
+<meta property="og:description" content="Лазертаг через камеру телефона. Наводишь телефон на друга, стреляешь, и у него краснеет экран. Заходи в бой!">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://samoclaude.github.io/reactor/popal/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css?v=1.0">
+<!-- ?v= у модулей, чтобы браузер не брал старые из кэша: версию меняет tools/site.py. У моделей распознавания версия своя, в src/det.js -->
+<script type="importmap">
+{ "imports": {
+  "./src/audio.js": "./src/audio.js?v=1.0",
+  "./src/cam.js": "./src/cam.js?v=1.0",
+  "./src/det.js": "./src/det.js?v=1.0",
+  "./src/eye.js": "./src/eye.js?v=1.0",
+  "./src/fight.js": "./src/fight.js?v=1.0",
+  "./src/gfx.js": "./src/gfx.js?v=1.0",
+  "./src/guns.js": "./src/guns.js?v=1.0",
+  "./src/main.js": "./src/main.js?v=1.0",
+  "./src/net.js": "./src/net.js?v=1.0",
+  "./src/rules.js": "./src/rules.js?v=1.0",
+  "./src/solo.js": "./src/solo.js?v=1.0",
+  "./src/tex.js": "./src/tex.js?v=1.0",
+  "./src/ui.js": "./src/ui.js?v=1.0",
+  "./src/view.js": "./src/view.js?v=1.0",
+  "./lib/jsqr.js": "./lib/jsqr.js?v=1.0",
+  "./lib/qr.js": "./lib/qr.js?v=1.0",
+  "./lib/tf.js": "./lib/tf.js?v=1.0",
+  "./lib/three.js": "./lib/three.js?v=1.0" } }
+</script>
+<script>window.BUILD = '1.0'; window.HUB = '../games/';</script>
+</head>
+<body>
+<video id="cam" playsinline muted hidden></video>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="hurt"></div><div id="flashw"></div>
+  <div id="scope" hidden><svg viewBox="-100 -100 200 200" preserveAspectRatio="xMidYMid meet"><path class="ln" d="M-96 0H-7M7 0H96M0 7V96M0-96V-7"/><path class="tk" d="M-40-3v6M-60-3v6M-80-3v6M-20-3v6M20-3v6M40-3v6M60-3v6M80-3v6M-3 20h6M-3 40h6M-3 60h6M-3 80h6"/><circle class="dot" r="1.6"/></svg></div>
+  <div id="hud" hidden>
+    <div id="cross"><i></i><i></i><i></i><i></i><b></b></div>
+    <div id="mark"><i></i><i></i><i></i><i></i></div>
+    <div id="tag"></div>
+    <div id="nums"></div>
+    <div id="note"></div>
+    <div id="tl"><button id="bPause" data-ui aria-label="Пауза"><svg viewBox="0 0 24 24"><rect x="5.500" y="4.500" width="4.500" height="15" rx="1.200"/><rect x="14" y="4.500" width="4.500" height="15" rx="1.200"/></svg></button><div id="hp"><div class="bar"><s></s><i></i></div><b>100</b></div><div id="net"></div></div>
+    <div id="score"></div>
+    <div id="feed"></div>
+    <div id="big" aria-live="polite"></div>
+    <div id="pads">
+      <div id="pAim" class="pad"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="12.500"/><path d="M24 5v10M24 33v10M5 24h10M33 24h10"/></svg></div>
+      <div id="pFire" class="pad"><svg viewBox="0 0 48 48"><path d="M17 40V20c0-7 3.500-12 7-15 3.500 3 7 8 7 15v20z"/><path d="M17 33h14"/></svg></div>
+      <button id="pRel" class="pad" data-ui aria-label="Перезарядка"><svg viewBox="0 0 48 48"><path d="M37 19A14.500 14.500 0 1 0 38.500 26"/><path d="M38.500 9v10.500H28"/></svg><em><b>9</b><i>/9</i></em></button>
+      <button id="pTorch" class="pad" data-ui hidden aria-label="Фонарик"><svg viewBox="0 0 48 48"><path d="M16 8h16v8l-4 6v18h-8V22l-4-6z"/><path d="M16 15h16M24 27v4"/></svg></button>
+    </div>
+  </div>
+  <div id="ov" hidden></div>
+  <div id="ui"></div>
+  <div id="sheet" hidden></div>
+  <div id="turn" hidden></div>
+</div>
+<script type="module" src="./src/main.js?v=1.0"></script>
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {}));</script>
+</body>
+</html>
