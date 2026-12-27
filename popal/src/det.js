@@ -8,6 +8,16 @@ const MV = '?v=1'; // версия файлов моделей своя: они 
 const P1 = im => tf.tidy(() => pose.execute(tf.cast(tf.expandDims(tf.browser.fromPixels(im), 0), 'int32')));
 const S1 = im => tf.tidy(() => { let o = seg.execute(tf.div(tf.cast(tf.expandDims(tf.browser.fromPixels(im), 0), 'float32'), 255)); if (Array.isArray(o)) o = o[0]; return tf.cast(o, 'float32'); });
 const blank = (w, h) => { const c = mk(w, h), x = c.getContext('2d'); x.fillStyle = '#777'; x.fillRect(0, 0, w, h); return x.getImageData(0, 0, w, h); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+/** Прогрев. Видеокарте надо собрать пару сотен мелких программ: раздаём их все сразу, она собирает пачкой, а мы считаем проценты */
+async function warm(L) {
+  const B = tf.backend(), G = B.gpgpu, X = G.parallelCompilationExtension, had = new Set(Object.keys(B.binaryCache)); try { tf.env().set('ENGINE_COMPILE_ONLY', true); for (const f of L) f().dispose(); } finally { tf.env().set('ENGINE_COMPILE_ONLY', false); }
+  const N = Object.entries(B.binaryCache).filter(e => !had.has(e[0])).map(e => e[1]); let i = 0, t = performance.now(); const say = () => post({ t: 'comp', k: N.length ? i / N.length : 1 });
+  if (X) { let R = N; while (R.length) { R = R.filter(b => !G.gl.getProgramParameter(b.webGLProgram, X.COMPLETION_STATUS_KHR)); i = N.length - R.length; say(); if (R.length) await wait(50); } } else for (const b of N) { B.checkCompletion_(b); i++; if (performance.now() - t > 60) { say(); await wait(0); t = performance.now(); } }
+  B.checkCompileCompletion(); B.getUniformLocations();
+}
+/** сколько мс уходит на один кадр */
+async function clock(w, h) { const im = blank(w, h), T = []; for (let i = 0; i < 4; i++) { const t = performance.now(), o = P1(im); await o.data(); o.dispose(); T.push(performance.now() - t); } return Math.min(...T); }
 /* подпись одежды: средний цвет верха и низа в Lab, с поправкой на свет в кадре */
 function lab(r, g, b) { const f = v => v > .008856 ? Math.cbrt(v) : 7.787 * v + .1379, l = v => (v /= 255) > .04045 ? Math.pow((v + .055) / 1.055, 2.4) : v / 12.92; r = l(r); g = l(g); b = l(b); const x = f((.4124 * r + .3576 * g + .1805 * b) / .9505), y = f(.2126 * r + .7152 * g + .0722 * b), z = f((.0193 * r + .1192 * g + .9505 * b) / 1.089); return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; }
 function sign(id, w, h, k) {
@@ -16,8 +26,8 @@ function sign(id, w, h, k) {
 }
 function pixels(im) { if (!cv || cv.width !== im.width || cv.height !== im.height) { cv = mk(im.width, im.height); cx = cv.getContext('2d', { willReadFrequently: true }); } cx.drawImage(im, 0, 0); const id = cx.getImageData(0, 0, im.width, im.height), d = id.data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 64) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } const m = (r + g + b) / 3 / n + 1, k = v => Math.max(.75, Math.min(1.35, Math.pow(m / (v / n + 1), .7))); id.g = [k(r), k(g), k(b)]; id.m = m; return id; }
 async function run(m) {
-  if (m.t === 'init') { await tf.setBackend('webgl'); await tf.ready(); const b = m.base, v = MV; [pose, seg] = await Promise.all([model(b, 'pose', v), model(b, 'seg', v)]); post({ t: 'warm' }); let o = P1(blank(m.W, m.H)); await o.data(); o.dispose(); const T = []; for (let i = 0; i < 3; i++) { const t = performance.now(); o = P1(blank(m.W, m.H)); await o.data(); o.dispose(); T.push(performance.now() - t); } o = S1(blank(256, 256)); await o.data(); o.dispose(); post({ t: 'ready', ms: Math.min(...T), be: tf.getBackend() }); return; }
-  if (m.t === 'size') { const o = P1(blank(m.W, m.H)); await o.data(); o.dispose(); const t = performance.now(), q = P1(blank(m.W, m.H)); await q.data(); q.dispose(); post({ t: 'sized', W: m.W, H: m.H, ms: performance.now() - t }); return; }
+  if (m.t === 'init') { tf.env().set('WEBGL_FORCE_F16_TEXTURES', true); await tf.setBackend('webgl'); await tf.ready(); const b = m.base; [pose, seg] = await Promise.all([model(b, 'pose', MV), model(b, 'seg', MV)]); post({ t: 'comp', k: 0 }); await warm([() => P1(blank(m.W, m.H)), () => S1(blank(256, 256))]); const ms = await clock(m.W, m.H); const o = S1(blank(256, 256)); await o.data(); o.dispose(); post({ t: 'ready', ms, be: tf.getBackend() }); return; }
+  if (m.t === 'size') { await warm([() => P1(blank(m.W, m.H))]); post({ t: 'sized', W: m.W, H: m.H, ms: await clock(m.W, m.H) }); return; }
   if (m.t === 'pose') {
     const t0 = performance.now(), im = m.im; let o, L = []; try { o = P1(im); const d = await o.data(); let id = null; for (let p = 0; p < 6; p++) { const b = p * 56, s = d[b + 55]; if (s < .11) continue; const k = []; let c = 0; for (let i = 0; i < 17; i++) { const q = d[b + i * 3 + 2]; c += q; k.push([d[b + i * 3 + 1], d[b + i * 3], q]); } const e = { s, c: c / 17, k, b: [d[b + 52], d[b + 51], d[b + 54], d[b + 53]] }; if (m.sig && s > .16) { id = id || pixels(im); e.sig = sign(id, im.width, im.height, k); } L.push(e); } } finally { if (o) o.dispose(); im.close && im.close(); } post({ t: 'pose', id: m.id, at: m.at, L, ms: performance.now() - t0 }); return;
   }
