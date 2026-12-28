@@ -15,18 +15,20 @@ const sin_ = x => { if (x > PI / 2) x = PI - x; else if (x < -PI / 2) x = -PI - 
 export const norm = a => { while (a > PI) a -= 2 * PI; while (a <= -PI) a += 2 * PI; return a; };
 export const sn = a => sin_(norm(a)), cs = a => sin_(norm(a + PI / 2));
 const rng = s => { let a = s | 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+/** откуда лезут: близко, подальше, издалека — во сколько раз дальше обычной комнаты */
+export const FAR = [1, 1.65, 2.5], far = c => FAR[c.rm === undefined ? 1 : c.rm] || FAR[1];
 const LV = [.6, .86, 1.2];
 /** во сколько раз больше зомби на столько игроков */
 const crowd = n => n < 2 ? .8 : .45 + .4 * n;
 export const swarmy = (w, r) => w === 3 || w > 3 && w % 5 !== 0 && r < .55;
 /** состав волны w: очередь {g — пауза перед ним в тиках, kind, a, r, sw — из роя} */
-export function plan(w, np, seed) {
+export function plan(w, np, seed, d = 1) {
   const R = rng(seed + Math.imul(w, 7919)), cf = crowd(np), Q = [], arc = w === 1 ? .85 : w === 2 ? 1.5 : PI, r01 = R(), rr = (a, b) => a + (b - a) * R();
-  if (w % 5 === 0) { Q.push({ g: 30, kind: 'gromila', a: rr(-.3, .3), r: 4.1 }); return Q; }
+  if (w % 5 === 0) { Q.push({ g: 30, kind: 'gromila', a: rr(-.3, .3), r: 4.1 * d }); return Q; }
   const N = Math.min(30, Math.round((2.6 + w * 1.6) * cf)), pr = Math.min(.42, .13 * (w - 1)), pf = w < 3 ? 0 : Math.min(.22, .05 * (w - 1)), gap = Math.max(14, 64 - w * 3.2) / cf, sw = swarmy(w, r01), at = Math.floor(N * .5); let a = rr(-arc, arc);
   for (let i = 0; i < N; i++) {
-    if (sw && i === at) { const M = Math.min(16, Math.round((4.5 + w * .5) * cf)), s = rr(0, 6.28); for (let j = 0; j < M; j++) Q.push({ g: j ? 1 : 55, kind: R() < pr * .7 ? 'begun' : 'hodok', a: norm(s + j / M * 2 * PI + rr(-.16, .16)), r: rr(2.7, 3.7), sw: 1 }); }
-    const k = R(), kind = k < pr ? 'begun' : k < pr + pf ? 'tolstyak' : 'hodok'; a = R() < .35 ? norm(a + rr(-.5, .5)) : rr(-arc, arc); if (a > arc || a < -arc) a = rr(-arc, arc); Q.push({ g: Math.round(gap * rr(.6, 1.4)), kind, a, r: rr(2.8, 4.5) });
+    if (sw && i === at) { const M = Math.min(16, Math.round((4.5 + w * .5) * cf)), s = rr(0, 6.28); for (let j = 0; j < M; j++) Q.push({ g: j ? 1 : 55, kind: R() < pr * .7 ? 'begun' : 'hodok', a: norm(s + j / M * 2 * PI + rr(-.16, .16)), r: rr(2.8, 3.8) * d, sw: 1 }); }
+    const k = R(), kind = k < pr ? 'begun' : k < pr + pf ? 'tolstyak' : 'hodok'; a = R() < .35 ? norm(a + rr(-.5, .5)) : rr(-arc, arc); if (a > arc || a < -arc) a = rr(-arc, arc); Q.push({ g: Math.round(gap * rr(.6, 1.4)), kind, a, r: rr(2.9, 4.5) * d });
   } const nw = { 2: 'begun', 4: 'tolstyak' }[w]; if (nw && !Q.some(q => q.kind === nw)) Q[2].kind = nw; /* о новеньком объявляем заранее, значит, он должен прийти */ return Q;
 }
 const fresh = (cfg, i) => ({ hp: 100, lh: -999, down: false, dn: 0, out: false, left: false, rd: false, sy: false, iv: 0, life: cfg.pl.length === 1 ? 1 : 0, g: gear(), kills: 0, heads: 0, dmg: 0, hits: 0, saves: 0, downs: 0, by: '' });
@@ -45,7 +47,7 @@ export class Horde extends Log {
   step() {
     const S = this.S, n = S.n, L = this.L, P = S.P; while (this.li < L.length && this.tk(L[this.li].t) <= n) this.event(L[this.li++], S, n); S.n = n + 1; if (S.over) return; const on = p => !p.left && !p.out;
     if (S.ph === 'sync') { if (P.every(p => p.left || p.sy)) S.te = Math.min(S.te, n + 14); if (n >= S.te) { S.ph = 'buy'; S.te = n + this.B1; } return; }
-    if (S.ph === 'buy') { if (P.every(p => p.left || p.rd)) S.te = Math.min(S.te, n + 24); if (n >= S.te) { S.ph = 'live'; S.wave++; S.Q = plan(S.wave, P.filter(p => !p.left).length || 1, this.cfg.seed); S.qn = n + 12; S.bs = n; for (const p of P) { p.g.log = []; p.rd = false; } } }
+    if (S.ph === 'buy') { if (P.every(p => p.left || p.rd)) S.te = Math.min(S.te, n + 24); if (n >= S.te) { S.ph = 'live'; S.wave++; S.Q = plan(S.wave, P.filter(p => !p.left).length || 1, this.cfg.seed, far(this.cfg)); S.qn = n + 12; S.bs = n; for (const p of P) { p.g.log = []; p.rd = false; } } }
     else if (S.ph === 'end') { if (n >= S.te) { S.ph = 'buy'; S.te = n + Math.min(this.B1, 400); for (const p of P) { p.g.log = []; p.rd = false; if (p.out && !p.left) { p.out = p.down = false; p.hp = 60; p.g.arm = 0; p.lh = n; } } } }
     else this.fight(S, n);
     for (const p of P) { if (!on(p)) continue; if (p.down) { if (n - p.dn >= BLEED) { p.out = true; } } else if (p.hp < 50 && n - p.lh > 110) p.hp = Math.min(50, p.hp + .4); }
@@ -54,16 +56,16 @@ export class Horde extends Log {
   fight(S, n) {
     const P = S.P, np = P.filter(p => !p.left).length || 1, cf = crowd(np), lv = LV[this.cfg.lv === undefined ? 1 : this.cfg.lv] || 1, w = S.wave;
     // кто следующий вылезает
-    while (S.Q.length) { const q = S.Q[0]; if (S.qn === 0) S.qn = n + q.g; if (q.sw && S.sw < 0 || q.sw && n - S.sw > 900) { S.sw = n; S.qn = n + 55; } if (n < S.qn || !q.sw && S.Z.length >= Math.min(17, 3 + w + 2 * np)) break; S.Q.shift(); S.qn = S.Q.length ? n + S.Q[0].g : 0; this.spawn(S, n, q, w, cf, lv); if (S.Q.length && S.Q[0].g > 0) break; }
-    const boss = S.Z.find(z => z.kind === 'gromila'); if (boss && n - S.bs > 130 && !S.Q.length) { S.bs = n; const R = rng(this.cfg.seed + n), k = Math.min(4, Math.round(1.4 * cf)); if (S.Z.length < 4 + 2 * np) for (let i = 0; i < k; i++) this.spawn(S, n, { kind: R() < .35 ? 'begun' : 'hodok', a: norm(R() * 6.28), r: 2.8 + R() * 1.4 }, w, cf, lv); }
+    while (S.Q.length) { const q = S.Q[0]; if (S.qn === 0) S.qn = n + q.g; if (q.sw && S.sw < 0 || q.sw && n - S.sw > 900) { S.sw = n; S.qn = n + 55; } if (n < S.qn || !q.sw && S.Z.length >= Math.min(18, 3 + w + 2 * np + (this.cfg.rm === 2 ? 2 : 0))) break; S.Q.shift(); S.qn = S.Q.length ? n + S.Q[0].g : 0; this.spawn(S, n, q, w, cf, lv); if (S.Q.length && S.Q[0].g > 0) break; }
+    const boss = S.Z.find(z => z.kind === 'gromila'); if (boss && n - S.bs > 130 && !S.Q.length) { S.bs = n; const R = rng(this.cfg.seed + n), k = Math.min(4, Math.round(1.4 * cf)); if (S.Z.length < 4 + 2 * np) for (let i = 0; i < k; i++) this.spawn(S, n, { kind: R() < .35 ? 'begun' : 'hodok', a: norm(R() * 6.28), r: (2.9 + R() * 1.4) * far(this.cfg) }, w, cf, lv); }
     // взрывы, дым, вспышки
     for (let i = S.E.length - 1; i >= 0; i--) { const e = S.E[i]; if (e.n > n) continue; S.E.splice(i, 1); if (e.k === 'sm') { S.C.push({ x: e.x, z: e.z, n1: n + 240 }); continue; } for (const z of S.Z.slice()) { const dx = -sn(z.a) * z.r - e.x, dz = -cs(z.a) * z.r - e.z, d = Math.sqrt(dx * dx + dz * dz); if (e.k === 'fl') { if (d < 7) { z.st = Math.max(z.st, n + (z.kind === 'gromila' ? 44 : 76)); z.at = 0; } } else { const Rm = e.k === 'he' ? 2.5 : 1.7; if (d > Rm) continue; const m = Math.round((e.k === 'he' ? 190 : 110) * (1 - .7 * d / Rm)); z.st = Math.max(z.st, n + (z.kind === 'gromila' ? 0 : 12)); if (z.kind !== 'gromila') { z.at = 0; z.r += .35 * (1 - d / Rm); } this.harm(S, n, z, m, e.f, 3, e.k); } } }
     while (S.C.length && S.C[0].n1 <= n) S.C.shift();
     // ходьба и удары
     const up = i => P[i] && !P[i].left && !P[i].out && !P[i].down; for (const z of S.Z) {
       const K = ZK[z.kind]; z.pa = z.a; z.pr = z.r; if (n < z.b + RISE || n < z.st) continue; if (!up(z.tg)) { let k = -1; for (let j = 1; j <= P.length; j++) if (up((z.tg + j) % P.length)) { k = (z.tg + j) % P.length; break; } if (k < 0) continue; z.tg = k; z.at = 0; }
-      let v = K.v * z.vk * .05, fog = false; for (const c of S.C) { const dx = -sn(z.a) * z.r - c.x, dz = -cs(z.a) * z.r - c.z; if (dx * dx + dz * dz < 2.6) fog = true; } if (fog) { v *= .3; z.at = 0; } if (n < z.sl) v *= .5;
-      if (z.r > K.rc) { z.r = Math.max(K.rc, z.r - v); if (z.kind === 'begun' && z.r > 1.6) { const u = (n + z.id * 17) % 40; z.a = norm(z.a + (u < 20 ? 1 : -1) * .012); } } else if (!fog) { if (!z.at) { if (n >= z.cd) z.at = n + K.wind; } else if (n >= z.at) { z.at = 0; z.hn = n; z.cd = n + K.cd; if (z.kind === 'gromila') P.forEach((p, i) => up(i) && this.hurt(S, n, p, i === z.tg ? K.dmg : K.dmg * .5, z)); else this.hurt(S, n, P[z.tg], K.dmg * Math.min(1.6, .62 + .08 * w) * (lv > 1 ? 1.2 : lv < 1 ? .75 : 1), z); } }
+      let v = K.v * z.vk * .05 * (z.r > 3 ? 1 + Math.min(1.3, (z.r - 3) * .22) : 1), fog = false; /* издалека идут бодрее, вблизи как обычно */ for (const c of S.C) { const dx = -sn(z.a) * z.r - c.x, dz = -cs(z.a) * z.r - c.z; if (dx * dx + dz * dz < 2.6) fog = true; } if (fog) { v *= .3; z.at = 0; } if (n < z.sl) v *= .5;
+      if (z.r > K.rc) { z.r = Math.max(K.rc, z.r - v); if (z.kind === 'begun' && z.r > 1.6) { const u = (n + z.id * 17) % 40; z.a = norm(z.a + (u < 20 ? 1 : -1) * .012 * (z.r > 3 ? 3 / z.r : 1)); } } else if (!fog) { if (!z.at) { if (n >= z.cd) z.at = n + K.wind; } else if (n >= z.at) { z.at = 0; z.hn = n; z.cd = n + K.cd; if (z.kind === 'gromila') P.forEach((p, i) => up(i) && this.hurt(S, n, p, i === z.tg ? K.dmg : K.dmg * .5, z)); else this.hurt(S, n, P[z.tg], K.dmg * Math.min(1.6, .62 + .08 * w) * (lv > 1 ? 1.2 : lv < 1 ? .75 : 1), z); } }
     }
     for (let i = 0; i < S.Z.length; i++) for (let j = i + 1; j < S.Z.length; j++) { const a = S.Z[i], b = S.Z[j], dr = a.r - b.r; if (dr > .7 || dr < -.7 || n < a.b + RISE || n < b.b + RISE) continue; const d = norm(a.a - b.a), g = (a.kind === 'gromila' || b.kind === 'gromila' ? 1.1 : .62) / Math.min(a.r, b.r); if (d < g && d > -g) { const s = (d >= 0 ? 1 : -1) * .010; a.a = norm(a.a + s); b.a = norm(b.a - s); } }
     if (P.every(p => p.left || p.out || p.down)) { const p = P[0]; if (P.length === 1 && p.life > 0 && !p.left) { if (n - p.dn >= 50) { p.life = 0; p.down = false; p.hp = 60; p.lh = n; p.iv = n + 50; for (const z of S.Z) if (z.kind !== 'gromila') { z.st = n + 50; z.at = 0; z.r += .5; } } } else { S.over = { n, w: -1, by: p.by }; return; } }
@@ -74,7 +76,7 @@ export class Horde extends Log {
   hurt(S, n, p, d, z) { if (n < p.iv) return; const g = p.g; if (g.arm > 0) { const h = d * .55; g.arm = Math.max(0, g.arm - (d - h) * .8); if (g.arm < 1) g.arm = 0; d = h; } p.hp -= d; p.lh = n; p.by = ZK[z.kind].n; if (p.hp <= .5) { p.hp = 0; p.down = true; p.dn = n; p.downs++; } }
   /** урон зомби. p — куда: 0 тело, 1 голова, 2 рука или нога, 3 взрыв. Отдаёт 1 попал, 2 свалил */
   harm(S, n, z, d, f, p, w) {
-    const a = S.P[f], v = Math.min(z.hp, d); z.hp -= d; if (a) { a.dmg += v; if (p === 1) a.heads++; } if (p === 3) S.X.push({ n, f, id: z.id, d, k: z.hp <= 0 ? 1 : 0, a: z.a, r: z.r, kind: z.kind }); if (z.hp > 0) { z.sl = n + 5; const big = d >= z.max * .28 || p === 1 && d >= z.max * .2; if (z.kind === 'gromila') { if (z.at && p === 1 && d >= 40) { z.at = 0; z.cd = n + 20; z.st = n + 10; } } else if (big) { z.st = Math.max(z.st, n + 7); if (z.at) { z.at = 0; z.cd = n + 12; } if (n >= z.b + RISE) z.r = Math.min(z.r + .14, 5); } return 1; }
+    const a = S.P[f], v = Math.min(z.hp, d); z.hp -= d; if (a) { a.dmg += v; if (p === 1) a.heads++; } if (p === 3) S.X.push({ n, f, id: z.id, d, k: z.hp <= 0 ? 1 : 0, a: z.a, r: z.r, kind: z.kind }); if (z.hp > 0) { z.sl = n + 5; const big = d >= z.max * .28 || p === 1 && d >= z.max * .2; if (z.kind === 'gromila') { if (z.at && p === 1 && d >= 40) { z.at = 0; z.cd = n + 20; z.st = n + 10; } } else if (big) { z.st = Math.max(z.st, n + 7); if (z.at) { z.at = 0; z.cd = n + 12; } if (n >= z.b + RISE) z.r += .14; } return 1; }
     S.Z.splice(S.Z.indexOf(z), 1); S.K.push({ n, id: z.id, f, p, w }); const m = ZK[z.kind].pay + (p === 1 ? 25 : 0); if (a) { a.kills++; } S.P.forEach((q, i) => { if (!q.left) this.pay(q, i === f || z.kind === 'gromila' ? m : Math.round(m * .06) * 5); }); if (z.kind === 'tolstyak') S.E.push({ k: 'pop', n: n + 2, x: -sn(z.a) * z.r, z: -cs(z.a) * z.r, f }); return 2;
   }
   event(e, S, n) {

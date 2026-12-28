@@ -34,7 +34,7 @@ export class Nades {
   aim(k) {
     const W = this.W, G = this.G, ray = W.ray(), b = bear(ray), pit = Math.asin(clamp(ray.y, -1, 1)); if (this.o.air) { let g = null, m = .30; for (const d of W.L) if (d.st !== 'fall' && d.z > .4) { const l = Math.hypot(d.x, d.y); if (l < m) { m = l; g = d; } } if (g) return { X: g.p.clone().addScaledVector(g.v, .4), air: 1 }; if (pit < -.42) return { X: dir(b, clamp(-FLOOR / Math.tan(-pit), .5, 5), FLOOR + .05) }; return { X: ray.multiplyScalar(k === 'sm' ? 2.3 : 3.2), air: 1 }; }
     let g = null, m = .38; const t = now(); for (const q of this.o.zm ? this.o.zm.near().map(z => ({ ...z, t })) : this.space.m) if (q && t - q.t < 1500) { const a = Math.abs(wrap(b - q.b)); if (a < m) { m = a; g = q; } } // кто-то под прицелом или рядом — кидаем к нему, дым — чуть перед ним
-    return { X: dir(b, g ? this.o.zm ? clamp(g.r, k === 'sm' ? 2.3 : 1.2, 6) : clamp(g.r - { sm: 1.5, fl: 1, he: .5 }[k], .7, 9) : pit < -.15 ? clamp(-FLOOR / Math.tan(-pit), .5, 8) : 3.2, FLOOR + .05) };
+    return { X: dir(b, g ? this.o.zm ? clamp(g.r, k === 'sm' ? 2.3 : 1.2, 11) : clamp(g.r - { sm: 1.5, fl: 1, he: .5 }[k], .7, 9) : pit < -.15 ? clamp(-FLOOR / Math.tan(-pit), .5, 8) : 3.2, FLOOR + .05) };
   }
   hand() { return this.W.v.set(-.17, -.20, -.42).applyQuaternion(this.W.q).clone(); }
   /** полетела: from, to — в моих осях, t0 — общее время броска */

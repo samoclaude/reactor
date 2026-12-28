@@ -6,7 +6,7 @@ import { SHOP } from './shop.js';
 import { Horde } from './horde.js';
 const URL_ = 'https://ulfqprrjdyycznobirxw.supabase.co', PUB = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVsZnFwcnJqZHl5Y3pub2Jpcnh3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTg4NTMsImV4cCI6MjEwOTM3NDg1M30.zIjRlMNnqg59jZRprHcCoIkoBiIis45vw5vP4bhF_tc'; // публичный ключ (anon), такой же лежит в остальных играх
 const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js', ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
-export const VER = 3; const now = () => performance.now(), QS = new URLSearchParams(location.search);
+export const VER = 4; const now = () => performance.now(), QS = new URLSearchParams(location.search);
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CYR = { 'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'У': 'Y', 'Х': 'X' };
 export const rnd = n => { const b = new Uint8Array(n); try { crypto.getRandomValues(b); } catch (e) { for (let i = 0; i < n; i++) b[i] = Math.random() * 256; } let s = ''; for (const x of b) s += ABC[x % ABC.length]; return s; };
 export const norm = s => String(s || '').toUpperCase().replace(/[А-ЯЁ]/g, c => CYR[c] || '').replace(/[^A-Z0-9]/g, '').slice(0, 4);

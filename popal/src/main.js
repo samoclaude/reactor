@@ -13,7 +13,7 @@ import { Zoo, start as zmStart } from './zombies.js';
 import { GUNS, ORDER, SKINS } from './guns.js';
 import * as UI from './ui.js';
 const { $, el, btn } = UI, now = () => performance.now(), QS = new URLSearchParams(location.search); window.DEV = QS.has('dev');
-const DEF = { name: '', gun: 'berkut', skin: 'alau', own: ['alau', 'kok'], xp: 0, coin: 20, set: { snd: true, vib: true, tog: false, led: false } };
+const DEF = { name: '', gun: 'berkut', skin: 'alau', own: ['alau', 'kok'], xp: 0, coin: 20, set: { snd: true, vib: true, tog: false, led: false, rm: 1 } };
 class Game {
   constructor() {
     let s = {}; try { s = JSON.parse(localStorage.getItem('popal1') || '{}'); } catch (e) {} this.S = { ...DEF, ...s, set: { ...DEF.set, ...(s.set || {}) } }; if (!GUNS[this.S.gun]) this.S.gun = 'berkut'; if (!SKINS.some(k => k.id === this.S.skin)) this.S.skin = 'alau'; if (QS.get('name')) this.S.name = clean(QS.get('name'));
@@ -61,7 +61,7 @@ class Game {
   guard() { try { if (!(history.state && history.state.g)) history.pushState({ g: 1 }, '', location.href); } catch (e) {} }
   back() { const s = this.scr; if (s === 'home') return; if (s === 'fight') { this.guard(); if ($('#sheet').hidden) this.pause(); } else if (s === 'scan') { this.guard(); this.eye.scan = null; this.go('lobby'); UI.lobby(); } else if (s === 'load') this.guard(); else { this.qr = 0; if (this.net.up) this.quit(); else this.home(); } }
   /* ---------- комната ---------- */
-  async create() { if (this.busy) return; this.busy = 1; try { if (!await this.enter()) return; this.ready = false; this.link = null; this.eye.who.clear(); this.eye.grow(); this.go('lobby'); this.net.create({ mode: 'cs', lim: 8, dur: 0, buy: 25000, scan: false }); } finally { this.busy = 0; } }
+  async create() { if (this.busy) return; this.busy = 1; try { if (!await this.enter()) return; this.ready = false; this.link = null; this.eye.who.clear(); this.eye.grow(); this.go('lobby'); this.net.create({ mode: 'cs', lim: 8, dur: 0, buy: 25000, scan: false, rm: this.S.set.rm }); } finally { this.busy = 0; } }
   async join(c) { if (this.busy) return; this.busy = 1; try { if (!await this.enter()) return; this.ready = false; this.link = null; this.eye.who.clear(); this.eye.grow(); this.go('lobby'); this.net.join(c); UI.lobby(); } finally { this.busy = 0; } }
   quit() { this.net.leave(); this.home(); }
   home() { this.fight.stop(); this.sheet(); this.ready = false; if (document.exitFullscreen && document.fullscreenElement) { try { screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {} document.exitFullscreen().catch(() => {}); } this.go('home', true); this.env(false); if (this.solo_) this.solo_.on = false; UI.home(); this.think(); setTimeout(() => this.layout(), 350); }
