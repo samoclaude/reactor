@@ -40,6 +40,22 @@ v = hp(pitch(load(f'{W}/z_vac.mp3') if os.path.exists(f'{W}/z_vac.mp3') else zz(
 y[o + Lp - fd:o + Lp] = y[o + Lp - fd:o + Lp] * w2 + v[a - fd:a] * w_; y[o + Lp:o + Lp + pd] = v[a:a + pd]; put('hum', norm(y, .7), 72)
 bs, bh = onset(load(C + 'explosion/small/explosion_small.ogg')), onset(load(C + 'explosion/huge/explosion_huge_2.ogg')); put('boom', fade(norm(mix(norm(bs), norm(lp(bh, 900)[:int(.7 * SR)]) * .55, at(norm(pitch(ck2, .8)) * .28, .05), at(norm(pitch(ck, .7)) * .2, .19)), .92), b=.35), 80); put('boom2', fade(norm(bh[:int(1.9 * SR)], .95), b=1.0), 80)
 sv, zp = load(H + 'servo.mp3'), load(H + 'zap.mp3'); q_ = norm(pitch(sv[int(.08 * SR):int(.62 * SR)], .62)); put('charge', fade(norm(q_ * np.linspace(.25, 1, len(q_)), .7), .03, .06), 56); put('plasma', fade(norm(mix(norm(pitch(zp, .82))[:int(.3 * SR)], norm(pitch(wh, .9)) * .6), .8), b=.12), 64)
+# гранаты и закупка: всё из тех же записей
+bd, lc, crk = onset(load(C + 'explosion/default/explosion_default_2.ogg')), onset(load(C + 'fire_gun/launchers/launcher_1.ogg')), load(H + 'thunder_crack.mp3'); sl = lambda x, d: x[:int(d * SR)]
+put('he', fade(norm(sat(mix(norm(bd), norm(lp(bh, 700)[:int(1.7 * SR)]) * .75, norm(fade(hp(crk, 300), .001, .7)) * .22, at(norm(pitch(ck2, .7)) * .12, .10), at(norm(pitch(ck, .62)) * .10, .26)), 1.9), .96), b=.9), 88)
+put('bang', fade(norm(sat(mix(norm(hp(sl(R5[1], .35), 500)), norm(hp(bd, 900)) * .9, norm(hp(crk, 1200)) * .45), 2.6), .96), b=.45), 80)
+for i, (c, r) in enumerate(((ck, .80), (zz('clink3'), .72))): put(f'clank{i}', fade(norm(mix(norm(pitch(c, r)), norm(lp(th, 900))[:int(.10 * SR)] * .55, at(norm(pitch(c, r * 1.12)) * .35, .13)), .7), b=.12), 56)
+# звон в ушах: удар по металлу (Kenney), растянутый из коротких кусочков записи
+c = pitch(ck2, 1.5); e = np.sqrt(np.convolve(c ** 2, np.ones(960) / 960, 'same')) + 1e-4; c = (c / e)[int(.03 * SR):int(.12 * SR)]; g = int(.06 * SR); rg = np.zeros(int(3.4 * SR), np.float32); rn = np.random.default_rng(7); win = np.hanning(g).astype(np.float32)
+for i in range(0, len(rg) - g, g // 4): j = rn.integers(0, len(c) - g); rg[i:i + g] += c[j:j + g] * win
+rg = sosfilt(butter(2, [4300, 6600], 'band', fs=SR, output='sos'), rg).astype(np.float32); put('ring', fade(norm(rg * np.exp(-np.arange(len(rg)) / SR * .85), .5), .06, .8), 48)
+# смок: хлопок запала и шипение (газировка Kenney и дождь по крыше, срезанный снизу)
+fz, rn_ = zz('fizz'), hp(load(H + 'rain_van.mp3', 2, 4.2), 2200, 4); n = len(rn_); gs = np.zeros(n, np.float32); q = fade(norm(fz), .08, .25); i = 0
+while i < n - len(q): gs[i:i + len(q)] += q; i += int(len(q) * .45)
+put('hiss', fade(norm(mix(norm(lc) * .75, (norm(gs) * .34 + norm(lp(rn_, 9000)) * .62) * np.minimum(1, np.arange(n) / SR / .12) * np.exp(-np.arange(n) / SR * .62)), .8), b=1.0), 64)
+put('pin', fade(norm(mix(norm(cutx(load(H + 'snip.mp3'), .02, .16)), at(norm(pitch(tk, 1.3)) * .5, .07)), .7), b=.06), 56)
+ks = onset(zz('keys')); put('cash', fade(norm(mix(norm(cutx(P[1], .66, .12)) * .7, at(norm(sl(ks, .34)) * .6, .03)), .75), b=.14), 56)
+put('vest', fade(norm(mix(norm(cutx(load(H + 'cloth2.mp3'), .30, .50, .12)) * .75, at(norm(onset(zz('lock'))[:int(.22 * SR)]) * .7, .36)), .8), b=.10), 56)
 h = {}; b = b''
 for k, v in OUT.items(): h[k] = [len(b), len(v)]; b += v
 j = json.dumps(h, separators=(',', ':')).encode(); open(f'{ROOT}/data/snd.bin', 'wb').write(struct.pack('<I', len(j)) + j + b); print(len(OUT), 'звуков', (len(b) + len(j)) // 1024, 'КБ')

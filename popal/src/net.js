@@ -2,9 +2,10 @@
 // а бой — напрямую между телефонами (WebRTC). В одном Wi-Fi пакеты не выходят в интернет. Если напрямую не вышло, всё едет через Supabase.
 // Камера к этому моменту уже разрешена: тогда браузер отдаёт настоящий локальный адрес, и связь по домашней сети поднимается надёжнее.
 import { Log } from './rules.js';
+import { SHOP } from './shop.js';
 const URL_ = 'https://ulfqprrjdyycznobirxw.supabase.co', PUB = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVsZnFwcnJqZHl5Y3pub2Jpcnh3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTg4NTMsImV4cCI6MjEwOTM3NDg1M30.zIjRlMNnqg59jZRprHcCoIkoBiIis45vw5vP4bhF_tc'; // публичный ключ (anon), такой же лежит в остальных играх
 const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js', ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
-export const VER = 1; const now = () => performance.now(), QS = new URLSearchParams(location.search);
+export const VER = 2; const now = () => performance.now(), QS = new URLSearchParams(location.search);
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CYR = { 'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'У': 'Y', 'Х': 'X' };
 export const rnd = n => { const b = new Uint8Array(n); try { crypto.getRandomValues(b); } catch (e) { for (let i = 0; i < n; i++) b[i] = Math.random() * 256; } let s = ''; for (const x of b) s += ABC[x % ABC.length]; return s; };
 export const norm = s => String(s || '').toUpperCase().replace(/[А-ЯЁ]/g, c => CYR[c] || '').replace(/[^A-Z0-9]/g, '').slice(0, 4);
@@ -46,24 +47,24 @@ export class Net {
   peer(id) { let p = this.P.get(id); if (!p) { p = new Peer(id); this.P.set(id, p); } return p; }
   beat() {
     if (!this.up) return; const t = now(); this.k = (this.k || 0) + 1; if (this.st === 'connecting' && t - this.t0 > 12000 && !this.err) { this.err = 'Не получается подключиться. Проверь интернет.'; this.on('room'); } if (!this.host && (!this.room || this.seat() < 0)) { this.hello(); if (this.st === 'ok' && t - this.t0 > 9000 && !this.err) { this.err = 'Комната не найдена. Попроси новый код или QR.'; this.on('room'); } return; }
-    if (!this.room) return; if (this.host && this.k % 3 === 0) this.share(); if (this.others().length) this.sbs({ t: 'ping', f: this.id, a: t, c: this.counts(), n: this.n });
+    if (!this.room) return; if (this.host && this.k % 3 === 0) this.share(); if (this.others().length) this.sbs({ t: 'ping', f: this.id, a: t, c: this.counts(), n: this.n, s: this.sight && this.log ? this.log.cfg.pl.map(q => q.id === this.id ? null : this.sight(q.id)) : undefined });
     for (const s of this.others()) { const p = this.peer(s.id); if (!p.direct && this.id < s.id && (!p.pc || t - p.t0 > 7000) && t - p.seen < 6000 && p.tries < 8) this.offer(p); if (p.direct && this.k % 2 === 0) this.look(p); }
-    if (this.host) { let ch = false; this.room.seats.forEach((s, i) => { if (s && s.id !== this.id && t - this.peer(s.id).seen > (this.room.ph === 'lobby' ? 9000 : 60000)) { this.room.seats[i] = null; this.close(this.peer(s.id)); this.P.delete(s.id); ch = true; } }); if (ch) { this.share(); this.on('room'); } } else { const h = this.P.get(this.room.host); if (h && t - h.seen > 25000 && this.room.ph === 'lobby') { this.err = 'Хозяин комнаты пропал.'; this.on('room'); } }
+    if (this.host) { let ch = false; this.room.seats.forEach((s, i) => { if (s && s.id !== this.id && t - this.peer(s.id).seen > (this.room.ph === 'lobby' ? 9000 : 60000)) { this.room.seats[i] = null; this.lost_(s.id); this.close(this.peer(s.id)); this.P.delete(s.id); ch = true; } }); if (ch) { this.share(); this.on('room'); } } else { const h = this.P.get(this.room.host); if (h && t - h.seen > 25000 && this.room.ph === 'lobby') { this.err = 'Хозяин комнаты пропал.'; this.on('room'); } }
     this.on('beat');
   }
   /** частый пустяковый пакет: держит Wi-Fi телефона бодрым, иначе он засыпает и задержка скачет */
-  fast() { if (!this.up || !this.P.size) return; const t = now(); for (const p of this.P.values()) if (p.u && p.u.readyState === 'open') try { p.u.send(JSON.stringify({ t: 'p', a: Math.round(t * 100) / 100, c: this.counts(), n: this.n })); } catch (e) {} }
+  fast() { if (!this.up || !this.P.size) return; const t = now(); for (const p of this.P.values()) if (p.u && p.u.readyState === 'open') try { p.u.send(JSON.stringify({ t: 'p', a: Math.round(t * 100) / 100, c: this.counts(), n: this.n, s: this.sight ? this.sight(p.id) : undefined })); } catch (e) {} }
   counts() { return this.log ? this.log.by.map((_, i) => this.log.have(i)) : 0; }
   hear(m, d, p) {
     if (!m || !m.t) return; if (d) { p.dseen = p.seen = now(); m.f = p.id; } else { if (m.f === this.id || (m.to && m.to !== this.id)) return; if (this.P.has(m.f)) this.P.get(m.f).seen = now(); } const t = now();
     switch (m.t) {
-      case 'p': try { p.u.send(JSON.stringify({ t: 'q', a: m.a, b: t })); } catch (e) {} this.gap(m, p.id); break; case 'q': p.clock(m.a, m.b); break;
-      case 'ping': if (!this.room || this.seat(m.f) < 0) break; this.sbs({ t: 'pong', f: this.id, to: m.f, a: m.a, b: t }); this.gap(m, m.f); break; case 'pong': { const q = this.peer(m.f); if (!q.direct) q.clock(m.a, m.b); break; }
+      case 'p': if (m.s) this.onsight && this.onsight(p.id, m.s, p.rtt); try { p.u.send(JSON.stringify({ t: 'q', a: m.a, b: t })); } catch (e) {} this.gap(m, p.id); break; case 'q': p.clock(m.a, m.b); break;
+      case 'ping': if (!this.room || this.seat(m.f) < 0) break; if (Array.isArray(m.s) && m.s[this.i] && !(this.P.get(m.f) || {}).direct) this.onsight && this.onsight(m.f, m.s[this.i], (this.P.get(m.f) || {}).rtt || 0); this.sbs({ t: 'pong', f: this.id, to: m.f, a: m.a, b: t }); this.gap(m, m.f); break; case 'pong': { const q = this.peer(m.f); if (!q.direct) q.clock(m.a, m.b); break; }
       case 'hello': { if (!this.host || !this.room) break; if (m.v !== VER) { this.sbs({ t: 'no', f: this.id, to: m.f, why: 'Разные версии игры. Обновите страницу оба.' }); break; } let i = this.seat(m.f); if (i < 0) { if (this.room.ph !== 'lobby') { this.sbs({ t: 'no', f: this.id, to: m.f, why: 'Бой уже идёт. Зайди, когда закончат.' }); break; } i = this.room.seats.indexOf(null); if (i < 0) { this.sbs({ t: 'no', f: this.id, to: m.f, why: 'В комнате уже четверо.' }); break; } this.room.seats[i] = { id: m.f, ...safe(m.me) }; this.on('join', this.room.seats[i]); } else Object.assign(this.room.seats[i], safe(m.me)); this.peer(m.f).seen = t; this.share(); if (this.room.ph !== 'lobby' && this.log) this.sbs({ t: 'go', f: this.id, to: m.f, cfg: this.log.cfg, n: this.n, L: this.log.L }); this.on('room'); break; }
       case 'room': { if (this.host || !m.room || !Array.isArray(m.room.seats)) break; if (this.room && this.room.host !== m.f) break; const had = !!this.room; this.room = m.room; for (const s of this.room.seats) if (s) Object.assign(s, safe(s)); const h = this.peer(m.f); h.seen = t; if (this.seat() < 0) { if (had) { this.err = 'Ты вышел из комнаты.'; } break; } this.err = ''; for (const s of this.others()) this.peer(s.id); for (const id of [...this.P.keys()]) if (this.seat(id) < 0) { this.close(this.P.get(id)); this.P.delete(id); } this.on('room'); break; }
       case 'me': { const i = this.seat(m.f); if (this.host && i >= 0) { Object.assign(this.room.seats[i], safe(m.me)); this.share(); this.on('room'); } break; }
       case 'no': if (!this.room) { this.err = String(m.why).slice(0, 120); this.on('room'); } break; case 'sig': this.signal(this.peer(m.f), m); break;
-      case 'bye': { const i = this.seat(m.f); if (i < 0) break; const nm = this.room.seats[i].name; const wasHost = this.room.host === m.f; const q = this.P.get(m.f); if (q) this.close(q); this.P.delete(m.f); if (wasHost) { this.err = 'Хозяин закрыл комнату.'; this.room = null; this.on('closed', nm); break; } this.room.seats[i] = null; if (this.host) this.share(); this.on('gone', nm, m.f); this.on('room'); break; }
+      case 'bye': { const i = this.seat(m.f); if (i < 0) break; const nm = this.room.seats[i].name; const wasHost = this.room.host === m.f; const q = this.P.get(m.f); if (q) this.close(q); this.P.delete(m.f); if (wasHost) { this.err = 'Хозяин закрыл комнату.'; this.room = null; this.on('closed', nm); break; } this.room.seats[i] = null; if (this.host) { this.share(); this.lost_(m.f); } this.on('gone', nm, m.f); this.on('room'); break; }
       case 'go': if (this.host || !this.room) break; if (this.log && this.n === m.n) { for (const e of m.L || []) this.log.add(ev(e)); break; } this.begin(m.cfg, m.n, m.L); break; case 'e': if (this.log && m.n === this.n) { let q = false; for (const e of m.L || []) q = this.log.add(ev(e)) || q; if (q) this.on('events'); } break;
       case 'need': if (this.log && m.n === this.n) { const L = this.log.from(m.i, m.a); if (L.length) this.send('e', { n: this.n, L: L.slice(0, 40) }, m.f); } break; case 'again': if (m.n === this.n) { this.again.add(m.f); this.on('again'); } break; case 'stat': if (m.n === this.n) { this.stats[m.f] = m.s; this.on('stat'); } break; case 'fx': this.on('fx', m); break; case 'end': if (!this.host && this.room && m.n === this.n) { this.room.ph = 'lobby'; this.on('tolobby'); } break;
     }
@@ -73,8 +74,10 @@ export class Net {
   /* ---------- бой ---------- */
   start(extra) { if (!this.host) return; const R = this.room; R.ph = 'game'; R.n++; const cfg = { ...R.cfg, ...extra, T0: now() + (extra && extra.wait || 9000), pl: R.seats.filter(Boolean).map(s => ({ id: s.id, name: s.name, gun: s.gun, skin: s.skin })) }; this.share(); this.send('go', { cfg, n: R.n }); setTimeout(() => { if (this.n === R.n) this.send('go', { cfg, n: R.n }); }, 500); this.begin(cfg, R.n); }
   begin(cfg, n, L) { cfg.pl.forEach(p => { p.name = clean(p.name) || 'Игрок'; }); this.n = n; this.log = new Log(cfg); this.i = cfg.pl.findIndex(p => p.id === this.id); for (const e of L || []) this.log.add(ev(e)); this.seq = this.log.have(this.i); this.again = new Set(); this.stats = {}; if (this.room) this.room.ph = 'game'; this.on('go', cfg); }
-  /** моё попадание: сразу себе и всем */
-  hit(t, k, d, p, w) { const e = { i: ++this.seq, t: Math.round(t * 10) / 10, f: this.i, k, d: Math.round(d * 10) / 10, p, w }; this.log.add(e); if (this.up) this.send('e', { n: this.n, L: [e] }); return e; }
+  /** моё событие (попадание, покупка, бросок): сразу себе и всем */
+  hit(t, k, d, p, w, x) { const e = { i: ++this.seq, t: Math.round(t * 10) / 10, f: this.i, k, d: Math.round(d * 10) / 10, p, w, x }; this.log.add(e); if (this.up) this.send('e', { n: this.n, L: [e] }); return e; }
+  /** хозяин отмечает в журнале, что игрок вышел: иначе раунд будет ждать его вечно */
+  lost_(id) { if (!this.log || this.log.cfg.mode !== 'cs') return; const k = this.log.cfg.pl.findIndex(p => p.id === id); if (k >= 0) this.hit(this.T(), k, 0, 7, ''); }
   lobby() { if (this.host && this.room) { this.room.ph = 'lobby'; this.room.seats.forEach(s => { if (s) s.ready = false; }); this.send('end', { n: this.n }); this.share(); } this.log = null; }
   /* ---------- напрямую ---------- */
   close(p) { if (p && p.pc) { try { p.pc.close(); } catch (e) {} } if (p) { p.pc = p.e = p.u = null; p.ice = []; p.lan = null; } }
@@ -87,5 +90,5 @@ export class Net {
   /** худшая связь в комнате: {ms, how: 'lan' | 'net' | 'sb' | 'wait'} */
   link() { let ms = 0, how = 'lan', n = 0; for (const s of this.others()) { const p = this.P.get(s.id); if (!p || !p.ok) { how = 'wait'; n++; continue; } n++; ms = Math.max(ms, p.rtt); const h = p.direct ? (p.lan ? 'lan' : 'net') : 'sb'; if (['lan', 'net', 'sb', 'wait'].indexOf(h) > ['lan', 'net', 'sb', 'wait'].indexOf(how)) how = h; } return n ? { ms, how } : null; }
 }
-const NUM = v => +v || 0, ev = e => ({ i: NUM(e.i) | 0, t: NUM(e.t), f: NUM(e.f) | 0, k: NUM(e.k) | 0, d: Math.max(0, Math.min(250, NUM(e.d))), p: NUM(e.p) | 0, w: String(e.w || '').slice(0, 10) });
+const KNOW = new Set(SHOP.flatMap(i => [i, '-' + i])), NUM = v => Number.isFinite(+v) ? +v : 0, ev = e => ({ i: NUM(e.i) | 0, t: NUM(e.t), f: NUM(e.f) | 0, k: NUM(e.k) | 0, d: Math.max(0, Math.min(250, NUM(e.d))), p: NUM(e.p) | 0, w: KNOW.has(e.w) ? e.w : '', x: Array.isArray(e.x) ? e.x.slice(0, 12).map(NUM) : undefined });
 const safe = m => ({ name: clean(m && m.name) || 'Игрок', gun: String(m && m.gun || 'berkut').replace(/[^a-z]/g, '').slice(0, 10), skin: String(m && m.skin || 'alau').replace(/[^a-z]/g, '').slice(0, 10), ready: !!(m && m.ready), scan: !!(m && m.scan) });

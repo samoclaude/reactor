@@ -14,31 +14,35 @@
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://samoclaude.github.io/reactor/popal/cover.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=1.4">
+<link rel="stylesheet" href="style.css?v=2.0">
 <!-- ?v= у модулей, чтобы браузер не брал старые из кэша: версию меняет tools/site.py. У моделей распознавания версия своя, в src/det.js -->
 <script type="importmap">
 { "imports": {
-  "./src/audio.js": "./src/audio.js?v=1.4",
-  "./src/cam.js": "./src/cam.js?v=1.4",
-  "./src/det.js": "./src/det.js?v=1.4",
-  "./src/drones.js": "./src/drones.js?v=1.4",
-  "./src/eye.js": "./src/eye.js?v=1.4",
-  "./src/fight.js": "./src/fight.js?v=1.4",
-  "./src/gfx.js": "./src/gfx.js?v=1.4",
-  "./src/guns.js": "./src/guns.js?v=1.4",
-  "./src/main.js": "./src/main.js?v=1.4",
-  "./src/net.js": "./src/net.js?v=1.4",
-  "./src/rules.js": "./src/rules.js?v=1.4",
-  "./src/solo.js": "./src/solo.js?v=1.4",
-  "./src/tex.js": "./src/tex.js?v=1.4",
-  "./src/ui.js": "./src/ui.js?v=1.4",
-  "./src/view.js": "./src/view.js?v=1.4",
-  "./lib/jsqr.js": "./lib/jsqr.js?v=1.4",
-  "./lib/qr.js": "./lib/qr.js?v=1.4",
-  "./lib/tf.js": "./lib/tf.js?v=1.4",
-  "./lib/three.js": "./lib/three.js?v=1.4" } }
+  "./src/audio.js": "./src/audio.js?v=2.0",
+  "./src/buy.js": "./src/buy.js?v=2.0",
+  "./src/cam.js": "./src/cam.js?v=2.0",
+  "./src/det.js": "./src/det.js?v=2.0",
+  "./src/drones.js": "./src/drones.js?v=2.0",
+  "./src/eye.js": "./src/eye.js?v=2.0",
+  "./src/fight.js": "./src/fight.js?v=2.0",
+  "./src/gfx.js": "./src/gfx.js?v=2.0",
+  "./src/guns.js": "./src/guns.js?v=2.0",
+  "./src/main.js": "./src/main.js?v=2.0",
+  "./src/nades.js": "./src/nades.js?v=2.0",
+  "./src/net.js": "./src/net.js?v=2.0",
+  "./src/rules.js": "./src/rules.js?v=2.0",
+  "./src/shop.js": "./src/shop.js?v=2.0",
+  "./src/solo.js": "./src/solo.js?v=2.0",
+  "./src/tex.js": "./src/tex.js?v=2.0",
+  "./src/ui.js": "./src/ui.js?v=2.0",
+  "./src/view.js": "./src/view.js?v=2.0",
+  "./src/world.js": "./src/world.js?v=2.0",
+  "./lib/jsqr.js": "./lib/jsqr.js?v=2.0",
+  "./lib/qr.js": "./lib/qr.js?v=2.0",
+  "./lib/tf.js": "./lib/tf.js?v=2.0",
+  "./lib/three.js": "./lib/three.js?v=2.0" } }
 </script>
-<script>window.BUILD = '1.4'; window.HUB = '../games/';</script>
+<script>window.BUILD = '2.0'; window.HUB = '../games/';</script>
 </head>
 <body>
 <video id="cam" playsinline muted hidden></video>
@@ -52,7 +56,7 @@
     <div id="tag"></div>
     <div id="nums"></div>
     <div id="note"></div>
-    <div id="tl"><button id="bPause" data-ui aria-label="Пауза"><svg viewBox="0 0 24 24"><rect x="5.500" y="4.500" width="4.500" height="15" rx="1.200"/><rect x="14" y="4.500" width="4.500" height="15" rx="1.200"/></svg></button><div id="hp"><div class="bar"><s></s><i></i></div><b>100</b></div><div id="net"></div></div>
+    <div id="tl"><button id="bPause" data-ui aria-label="Пауза"><svg viewBox="0 0 24 24"><rect x="5.500" y="4.500" width="4.500" height="15" rx="1.200"/><rect x="14" y="4.500" width="4.500" height="15" rx="1.200"/></svg></button><div id="hp"><div class="bar"><s></s><i></i></div><b>100</b></div><div class="sub"><div id="eco" hidden><b class="mon">$800</b><span class="ic" hidden><svg viewBox="0 0 24 24"><path d="M12 2.500l8 3v6c0 5-3.400 8.500-8 10.500-4.600-2-8-5.500-8-10.500v-6z"/></svg><i>100</i></span><span class="ic" hidden><svg viewBox="0 0 24 24"><path d="M3 15c0-6.500 4-10.500 9-10.500s9 4 9 10.500l-1 2.500h-4l-1.500-3h-5L8 17.500H4z"/></svg></span></div><div id="net"></div></div><div id="pay"></div></div>
     <div id="score"></div>
     <div id="feed"></div>
     <div id="big" aria-live="polite"></div>
@@ -61,14 +65,18 @@
       <div id="pFire" class="pad"><svg viewBox="0 0 48 48"><path d="M17 40V20c0-7 3.500-12 7-15 3.500 3 7 8 7 15v20z"/><path d="M17 33h14"/></svg></div>
       <button id="pRel" class="pad" data-ui aria-label="Перезарядка"><svg viewBox="0 0 48 48"><path d="M37 19A14.500 14.500 0 1 0 38.500 26"/><path d="M38.500 9v10.500H28"/></svg><em><b>9</b><i>/9</i></em></button>
       <button id="pTorch" class="pad" data-ui hidden aria-label="Фонарик"><svg viewBox="0 0 48 48"><path d="M16 8h16v8l-4 6v18h-8V22l-4-6z"/><path d="M16 15h16M24 27v4"/></svg></button>
+      <div id="nades" hidden><button class="pad" data-ui data-n="he" aria-label="Хаешка"><img src="img/i_he.webp" alt=""><em></em></button><button class="pad" data-ui data-n="fl" aria-label="Флешка"><img src="img/i_fl.webp" alt=""><em></em></button><button class="pad" data-ui data-n="sm" aria-label="Смок"><img src="img/i_sm.webp" alt=""><em></em></button></div>
+      <button id="pSwap" class="pad" data-ui hidden aria-label="Сменить ствол"><img alt=""></button>
     </div>
+    <button id="bBuy" data-ui hidden>Закупка</button>
   </div>
   <div id="ov" hidden></div>
+  <div id="buy" data-ui hidden></div>
   <div id="ui"></div>
   <div id="sheet" hidden></div>
   <div id="turn" hidden></div>
 </div>
-<script type="module" src="./src/main.js?v=1.4"></script>
+<script type="module" src="./src/main.js?v=2.0"></script>
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {}));</script>
 </body>
 </html>

@@ -46,6 +46,10 @@ export class View {
   shell(dur) { this.st.ins = 0; this.st.insD = dur; }
   stop() { this.st.rel = null; this.st.ins = 9; }
   hide(on) { this.st.hideT = on ? 1 : 0; }
+  /** левая рука занята гранатой: ствол чуть опущен */
+  dip(on) { this.st.dipT = on ? 1 : 0; }
+  /** бросил: ствол качнулся */
+  toss() { const s = this.st; s.dip = Math.max(s.dip || 0, 1); s.vr += 60; s.vx -= 70; }
   get busy() { return !!this.st.rel; }
   /** поворот телефона, рад/с — ствол чуть отстаёт */
   sway(yaw, pitch) { this.st.sx = clamp(yaw, -4, 4); this.st.sy = clamp(pitch, -4, 4); }
@@ -58,6 +62,7 @@ export class View {
     let px = H.hip[0], py = H.hip[1], pz = H.hip[2], rx = H.r[0], ry = H.r[1], rr = H.r[2]; const adsY = -m.sight; px += (0 - px) * A; py += (adsY - py) * A; pz += (-H.eye - pz) * A; rx *= 1 - A; ry *= 1 - A; rr *= 1 - A;
     px += Math.sin(s.bob) * bA + s.swx * (1 - A * .75); py += Math.cos(s.bob * 2) * bA * .7 + s.swy * (1 - A * .75); rx += Math.cos(s.bob * 1.3) * .25 * (1 - A) - s.swy * 90 * (1 - A * .7); ry += -s.swx * 110 * (1 - A * .7); rr += s.swx * 130 * (1 - A * .5);
     pz += s.rz * .035; py += s.rx * .0011 * (1 - A * .6); rx += s.rx * (.55 + .45 * (1 - A)); ry += s.ry * .5; rr += s.rr * .6;
+    s.dip = (s.dip || 0) + ((s.dipT || 0) - (s.dip || 0)) * (1 - Math.exp(-dt * 10)); py -= s.dip * .045; rx -= s.dip * 9; rr += s.dip * 12; px += s.dip * .012;
     // убрать вниз
     const h = ease(clamp(s.hide, 0, 1)); py -= h * .30; rx -= h * 42; rr += h * 14; pz += h * .05;
     let sl = 0, magp = [0, 0, 0], magr = 0, magv = true, L = [0, 0, 0], Lr = 0, bolt = 0, pump = 0; const pist = this.Lk === 'S';
@@ -85,7 +90,7 @@ export class View {
     s.fl = Math.max(0, s.fl - dt * 17); U.uFlash.value = s.fl * s.fl; if (this.cur) { const mz = V3(...this.cur.meta.muzzle).applyMatrix4(this.cur.o.matrixWorld); U.uFlashP.value.copy(mz).add(V3(0, .02, .02)); this.cur.mt.uniforms.uGk.value = Math.max(0, this.cur.mt.uniforms.uGk.value * Math.exp(-dt * 10), s.fl); const f = this.fm; f.visible = s.fl > .05 && this.rig.visible; if (f.visible) { f.position.copy(mz); f.scale.setScalar(this.fs * (1.25 - s.fl * .35)); f.material.uniforms.uA.value = Math.min(1, s.fl * 1.3); } for (const o of [this.cur.mt, this.hm]) if (o) o.uniforms.uRot.value.setFromMatrix4(this.rig.matrixWorld); }
     for (const c of this.cas) if (c.m.visible) { c.t += dt; c.v.y -= 5.5 * dt; c.m.position.addScaledVector(c.v, dt); c.m.rotation.x += c.w.x * dt; c.m.rotation.y += c.w.y * dt; c.m.rotation.z += c.w.z * dt; if (c.t > .9) c.m.visible = false; }
     { const a = this.pfM, A = a.geometry.attributes; let n = 0; for (const p of this.pf) { p.t += dt; if (p.t > p.T) continue; const k = p.t / p.T; p.p.addScaledVector(p.v, dt); p.v.multiplyScalar(1 - dt * 2.4); A.ipos.setXYZW(n, p.p.x, p.p.y, p.p.z, p.s * (1 + k * 5)); A.icol.setXYZW(n, p.r + k, p.a * (1 - k) * Math.min(1, p.t * 30), 0, 0); n++; } a.geometry.instanceCount = n; a.visible = n > 0; if (n) A.ipos.needsUpdate = A.icol.needsUpdate = true; }
-    this.runFx(dt); const r = this.r; r.clear(); if (this.wld) { r.render(this.wld.s, this.wld.c); r.clearDepth(); } if (this.fxOn) r.render(this.fx, this.oc); r.clearDepth(); r.render(this.s, this.cam);
+    this.runFx(dt); const r = this.r; r.clear(); if (this.wld) { this.wld.draw(r); r.clearDepth(); } if (this.fxOn) r.render(this.fx, this.oc); r.clearDepth(); r.render(this.s, this.cam);
   }
   /* ---------- витрина и картинки ---------- */
   box(id) { const g = this.g[id]; if (g.bb) return g.bb; const a = V3(9, 9, 9), b = V3(-9, -9, -9); for (const k in g.meta.g) { const q = g.meta.g[k]; q.computeBoundingBox(); a.min(q.boundingBox.min); b.max(q.boundingBox.max); } return g.bb = { c: a.clone().add(b).multiplyScalar(.5), s: b.clone().sub(a) }; }
