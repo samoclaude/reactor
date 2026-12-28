@@ -33,3 +33,5 @@
 - гул дронов: пылесос, ускоренный почти вдвое — brumbar, https://freesound.org/s/146200/ ; зарядка — Burningmonkey, https://freesound.org/s/322021/
 - гранаты: треск вспышки — csengeri, https://freesound.org/s/434359/ ; чека — кусачки, https://freesound.org/s/383449/ ; шипение смока — газировка Kenney и дождь по крыше (eRobb4, https://freesound.org/s/344460/); звон в ушах — удар по металлу Kenney, растянутый из кусочков записи
 - закупка: ключи — MaGs_007, https://freesound.org/s/349363/ ; куртка — Nox_Sound, https://freesound.org/s/555307/ ; застёжка — Vrymaa, https://freesound.org/s/734641/
+
+Распознавание, второй взгляд: YOLOX-nano, © Megvii Inc., Apache License 2.0, https://github.com/Megvii-BaseDetection/YOLOX . Оставлен только класс «человек», веса переведены в половинную точность (tools/yolo.py).

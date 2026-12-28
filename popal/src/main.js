@@ -1,7 +1,7 @@
 // «Попал!» — лазертаг через камеру телефона. Точка входа: экран, разрешения, кто за кем.
 import { View } from './view.js';
 import { U } from './gfx.js';
-import { Cam, Motion } from './cam.js';
+import { Cam, Motion, roll } from './cam.js';
 import { Eye } from './eye.js';
 import { Net, clean, norm } from './net.js';
 import { Log } from './rules.js';
@@ -25,7 +25,7 @@ class Game {
   applySet() { this.snd.set(this.S.set.snd); window.NOVIBE = !this.S.set.vib; }
   tap() { this.snd.unlock(); this.snd.play('tap', .5); }
   async boot() {
-    this.applySet(); try { this.view = new View($('#c')); } catch (e) { UI.ask('Не запускается', ['Браузер не дал включить 3D. Открой игру в свежем Chrome или Safari.'], []); return; } this.eye = new Eye(this.cam); this.nades = new Nades(this); this.fight = new Fight(this); this.layout(true); UI.home(); this.view.r.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; UI.ask('Видеопамять кончилась', ['Телефон закрыл 3D-картинку. Перезагрузи страницу.'], [btn('Перезагрузить', 'cta', () => location.reload())]); });
+    this.applySet(); try { this.view = new View($('#c')); } catch (e) { UI.ask('Не запускается', ['Браузер не дал включить 3D. Открой игру в свежем Chrome или Safari.'], []); return; } this.eye = new Eye(this.cam); this.eye.tilt = at => { const q = this.fakeQ || this.mo.quatAt(at - 85); return q ? roll(q) : 0; }; this.nades = new Nades(this); this.fight = new Fight(this); this.layout(true); UI.home(); this.view.r.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; UI.ask('Видеопамять кончилась', ['Телефон закрыл 3D-картинку. Перезагрузи страницу.'], [btn('Перезагрузить', 'cta', () => location.reload())]); });
     this.env(false); requestAnimationFrame(t => this.frame(t)); try { await this.view.load([this.S.gun]); } catch (e) { console.error(e); } this.rest = Promise.all([this.view.load(ORDER), this.snd.load(), this.nades.load(), document.fonts && document.fonts.load('italic 900 40px "Sofia Sans Extra Condensed"', '0Аа')]).then(() => this.view.ammo(this.view.am || 7, this.view.amx || 9, '')).catch(e => { console.error(e); this.bad = e; });
     this.think();
   }
@@ -49,7 +49,7 @@ class Game {
   /** вход: камера, датчики, модели. eye — нужно ли распознавание людей (дронам не нужно) */
   async enter(eye = true, more) {
     this.guard(); this.snd.unlock(); const mo = this.mo.start(); if (!Cam.can()) { this.noCam('insecure'); return false; } let ok = this.cam.on; if (!ok) try { ok = (await navigator.permissions.query({ name: 'camera' })).state === 'granted'; } catch (e) {} let f = ok ? this.full() : null; if (!this.cam.on) { $('#cam').hidden = false; try { await this.cam.start(); } catch (e) { this.noCam(e && e.name); return false; } this.cam.onlost = () => { if (['fight', 'scan', 'lobby'].includes(this.scr)) this.cam.start().catch(() => this.noCam('lost')); }; } await Promise.race([mo, new Promise(r => setTimeout(r, 400))]); await (f || this.full()); this.layout(true);
-    if ((eye && !this.eye.ok) || more || !this.view.g[ORDER[4]] || !this.snd.h) { this.go('load'); const set = UI.loading(); const N = 10.6e6; this.prog = () => { if (!eye) set(.6, 'Собираю дронов…'); else if (this.warm !== undefined) set(this.warm, this.warm < 1 ? `Учусь видеть людей, ${Math.floor(this.warm * 100)}%` : 'Учусь видеть людей, почти готово'); else set(this.got / N, `Гружу распознавание, ${Math.min(99, Math.round(this.got / N * 100))}%`); }; this.prog(); try { await Promise.all([this.rest, eye ? this.brain() : 0, more ? more() : 0]); if (this.bad) throw this.bad; } catch (e) { this.prog = null; this.go('ask', true); UI.ask('Не загрузилось', ['Похоже, пропал интернет, или телефон слишком старый для распознавания людей.', window.DEV || !navigator.onLine ? String(e.message || e) : 'Код: ' + String(e && e.message || e).slice(0, 90)], [btn('Попробовать ещё', 'cta', () => location.reload())]); return false; } this.prog = null; }
+    if ((eye && !this.eye.ok) || more || !this.view.g[ORDER[4]] || !this.snd.h) { this.go('load'); const set = UI.loading(); const N = 12.4e6; this.prog = () => { if (!eye) set(.6, 'Собираю дронов…'); else if (this.warm !== undefined) set(this.warm, this.warm < 1 ? `Учусь видеть людей, ${Math.floor(this.warm * 100)}%` : 'Учусь видеть людей, почти готово'); else set(this.got / N, `Гружу распознавание, ${Math.min(99, Math.round(this.got / N * 100))}%`); }; this.prog(); try { await Promise.all([this.rest, eye ? this.brain() : 0, more ? more() : 0]); if (this.bad) throw this.bad; } catch (e) { this.prog = null; this.go('ask', true); UI.ask('Не загрузилось', ['Похоже, пропал интернет, или телефон слишком старый для распознавания людей.', window.DEV || !navigator.onLine ? String(e.message || e) : 'Код: ' + String(e && e.message || e).slice(0, 90)], [btn('Попробовать ещё', 'cta', () => location.reload())]); return false; } this.prog = null; }
     this.eye.fit(this.w / this.h); return true;
   }
   noCam(n) {
