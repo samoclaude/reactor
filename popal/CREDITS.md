@@ -1,6 +1,6 @@
 # «Попал!» — откуда что
 
-Пять стволов, три дрона, гранаты, броня, перчатки, окраски, шейдеры, силуэты и анимация сделаны для этой игры кодом (Blender и three.js, скрипты в `tools/`). Чужих моделей и музыки нет.
+Пять стволов, три дрона, четыре зомби (`tools/zombies.py`), гранаты, броня, перчатки, окраски, шейдеры, силуэты и анимация сделаны для этой игры кодом (Blender и three.js, скрипты в `tools/`). Чужих моделей и музыки нет.
 
 ## Распознавание людей
 Всё считается внутри телефона, видео никуда не отправляется.
@@ -35,3 +35,9 @@
 - закупка: ключи — MaGs_007, https://freesound.org/s/349363/ ; куртка — Nox_Sound, https://freesound.org/s/555307/ ; застёжка — Vrymaa, https://freesound.org/s/734641/
 
 Распознавание, второй взгляд: YOLOX-nano, © Megvii Inc., Apache License 2.0, https://github.com/Megvii-BaseDetection/YOLOX . Оставлен только класс «человек», веса переведены в половинную точность (tools/yolo.py).
+
+## Звуки режима «Зомби»
+Всё CC0, нарезано и сведено скриптом `tools/sounds_z.py`:
+- голоса зомби — artisticdude, https://opengameart.org/content/zombies-sound-pack ; рык Громилы и взмах когтей — ещё и rubberduck, https://opengameart.org/content/80-cc0-creture-sfx-2
+- камни, земля, удары — rubberduck, https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx ; гравий — Corsica_S и qubodup, https://opengameart.org/content/42-snow-and-gravel-footsteps
+- гул перед роем — гром, срезанный сверху: AyaDrevis, https://freesound.org/s/652690/

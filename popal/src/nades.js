@@ -33,8 +33,8 @@ export class Nades {
   /** точка, куда упадёт граната, если бросить сейчас */
   aim(k) {
     const W = this.W, G = this.G, ray = W.ray(), b = bear(ray), pit = Math.asin(clamp(ray.y, -1, 1)); if (this.o.air) { let g = null, m = .30; for (const d of W.L) if (d.st !== 'fall' && d.z > .4) { const l = Math.hypot(d.x, d.y); if (l < m) { m = l; g = d; } } if (g) return { X: g.p.clone().addScaledVector(g.v, .4), air: 1 }; if (pit < -.42) return { X: dir(b, clamp(-FLOOR / Math.tan(-pit), .5, 5), FLOOR + .05) }; return { X: ray.multiplyScalar(k === 'sm' ? 2.3 : 3.2), air: 1 }; }
-    let g = null, m = .38; const t = now(); for (const q of this.space.m) if (q && t - q.t < 1500) { const a = Math.abs(wrap(b - q.b)); if (a < m) { m = a; g = q; } } // кто-то под прицелом или рядом — кидаем к нему, дым — чуть перед ним
-    return { X: dir(b, g ? clamp(g.r - { sm: 1.5, fl: 1, he: .5 }[k], .7, 9) : pit < -.15 ? clamp(-FLOOR / Math.tan(-pit), .5, 8) : 3.2, FLOOR + .05) };
+    let g = null, m = .38; const t = now(); for (const q of this.o.zm ? this.o.zm.near().map(z => ({ ...z, t })) : this.space.m) if (q && t - q.t < 1500) { const a = Math.abs(wrap(b - q.b)); if (a < m) { m = a; g = q; } } // кто-то под прицелом или рядом — кидаем к нему, дым — чуть перед ним
+    return { X: dir(b, g ? this.o.zm ? clamp(g.r, k === 'sm' ? 2.3 : 1.2, 6) : clamp(g.r - { sm: 1.5, fl: 1, he: .5 }[k], .7, 9) : pit < -.15 ? clamp(-FLOOR / Math.tan(-pit), .5, 8) : 3.2, FLOOR + .05) };
   }
   hand() { return this.W.v.set(-.17, -.20, -.42).applyQuaternion(this.W.q).clone(); }
   /** полетела: from, to — в моих осях, t0 — общее время броска */
@@ -50,7 +50,7 @@ export class Nades {
   /* ---------- кадр ---------- */
   step(t, dt, now_) {
     const W = this.W, G = this.G; for (let i = this.L.length - 1; i >= 0; i--) { const n = this.L[i], s = now_ - n.t0; if (!n.to && !this.place(n)) { if (now_ >= n.at && n.k !== 'sm') { this.L.splice(i, 1); this.pop(n, null, now_); } else if (s > 9000) this.L.splice(i, 1); continue; }
-      if (now_ >= n.at) { this.L.splice(i, 1); if (n.o) this.where(n, n.at - n.t0); else n.p.copy(n.to); this.drop(n); this.pop(n, n.p.clone(), now_); continue; } if (!n.o) continue; const was = n.gr; this.where(n, s); n.o.position.copy(n.p); n.o.material.uniforms.uR.value += n.sp * dt * (n.gr ? .35 : 1); if (n.gr && !was) { G.snd.any('clank', 2, clamp(1.1 / (.5 + n.p.length()), .12, .7), .08); if (!n.mine && n.k === 'he' && n.p.length() < 3.4) this.o.say && this.o.say('Граната!'); } n.tr -= dt; if (!n.gr && n.tr <= 0) { n.tr = .035; W.part(n.p, Z0, .32, .02, [.5, .5, .52], .28, { gr: 1.4 }); } }
+      if (now_ >= n.at) { this.L.splice(i, 1); if (n.o) this.where(n, n.at - n.t0); else n.p.copy(n.to); this.drop(n); this.pop(n, n.p.clone(), now_); continue; } if (!n.o) continue; const was = n.gr; this.where(n, s); n.o.position.copy(n.p); n.o.material.uniforms.uR.value += n.sp * dt * (n.gr ? .35 : 1); if (n.gr && !was) { G.snd.any('clank', 2, clamp(1.1 / (.5 + n.p.length()), .12, .7), .08); if (!n.mine && !this.o.zm && n.k === 'he' && n.p.length() < 3.4) this.o.say && this.o.say('Граната!'); } n.tr -= dt; if (!n.gr && n.tr <= 0) { n.tr = .035; W.part(n.p, Z0, .32, .02, [.5, .5, .52], .28, { gr: 1.4 }); } }
     if (this.hold) this.mark();
   }
   /** где граната через s мс после броска: дуга, потом пара отскоков */
@@ -64,7 +64,7 @@ export class Nades {
   mark() {
     if (!this.ring) { this.ring = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { uT: U.uT }, vertexShader: 'varying vec2 v; void main(){ v = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'precision highp float; varying vec2 v; uniform float uT; void main(){ float r = length(v), a = atan(v.y, v.x), w = fwidth(r) * 1.5; float k = smoothstep(.90 - w, .90, r) * smoothstep(1., 1. - w, r) * step(.30, fract(a * 1.9099 + uT * .7)); k = max(k, smoothstep(.06 + w, .06, r)); k = max(k, .10 * smoothstep(.9, .88, r)); gl_FragColor = vec4(vec3(.776, .96, .169) * k, k); }' })); this.ring.frustumCulled = false; this.ring.renderOrder = 9; this.W.s.add(this.ring); }
     const W = this.W, k = this.hold, a = this.aim(k), g = this.ghost = this.ghost || { p: V3() }; if (this.ring.parent !== W.s) W.s.add(this.ring); g.from = this.hand(); g.to = a.X; g.air = a.air; g.l = g.from.distanceTo(a.X); g.fl = 1; W.dots.length = 0; for (let i = 2; i < 13; i++) { this.where(g, i / 13); W.dots.push(g.p.clone()); } // пунктир до места и кольцо там, где сработает
-    this.ring.visible = true; this.ring.position.copy(a.X); if (!a.air) { const h = Math.hypot(a.X.x, a.X.z) || 1; this.ring.position.set(a.X.x * (1 + .45 / h), -.32, a.X.z * (1 + .45 / h)); } this.ring.quaternion.copy(W.q); this.ring.scale.setScalar({ sm: .95, he: .6, fl: .42 }[k] * (a.air && k !== 'sm' ? .8 : 1)); W.show = 1;
+    this.ring.visible = true; this.ring.position.copy(a.X); if (this.o.zm) { this.ring.quaternion.setFromAxisAngle(V3(1, 0, 0), -Math.PI / 2); this.ring.scale.setScalar({ sm: 1.5, he: 1.6, fl: 1.1 }[k]); W.show = 1; return; } if (!a.air) { const h = Math.hypot(a.X.x, a.X.z) || 1; this.ring.position.set(a.X.x * (1 + .45 / h), -.32, a.X.z * (1 + .45 / h)); } this.ring.quaternion.copy(W.q); this.ring.scale.setScalar({ sm: .95, he: .6, fl: .42 }[k] * (a.air && k !== 'sm' ? .8 : 1)); W.show = 1;
   }
   unhold() { this.hold = null; if (this.ring) this.ring.visible = false; if (this.W) { this.W.show = 0; this.W.dots.length = 0; } }
   /** урон хаешки игроку i по тому, где я его видел последним */

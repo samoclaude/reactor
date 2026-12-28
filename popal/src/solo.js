@@ -2,14 +2,21 @@
 import { btn, ask, results, put } from './ui.js';
 import { Log } from './rules.js';
 import { Air } from './drones.js';
+import { Horde } from './horde.js';
+import { start as zmStart } from './zombies.js';
 import { buzz } from './audio.js';
 const now = () => performance.now(), rec = () => { try { return JSON.parse(localStorage.getItem('popal:air') || '{}'); } catch (e) { return {}; } };
-export const menu = G => { const r = rec(); ask('Соло', ['Дроны летают по твоей комнате и стреляют в ответ. За каждого платят: между волнами покупаешь стволы, броню и гранаты.' + (r.w ? ` Рекорд: волна ${r.w}, сбито ${r.k}.` : '')], [btn('Дроны', 'cta', () => G.solo('air')), btn('По людям', 'cta c', () => G.solo('man')), btn('Назад', 'cta c', () => G.home())]); };
+export const menu = G => { const r = rec(); ask('Соло', ['Зомби лезут прямо из пола, дроны летают и стреляют в ответ. За каждого платят: между волнами покупаешь стволы, броню и гранаты.' + (r.w ? ` Рекорд по дронам: волна ${r.w}.` : '')], [btn('Зомби', 'cta', () => G.solo('zm')), btn('Дроны', 'cta', () => G.solo('air')), btn('По людям', 'cta c', () => G.solo('man')), btn('Назад', 'cta c', () => G.home())]); };
 export class Solo {
   constructor(G) { this.G = G; this.on = false; }
   load() { this.A = this.A || new Air(this.G); return this.A.load(); }
   me() { const S = this.G.S; return { id: 'me', name: S.name || 'Ты', gun: S.gun, skin: S.skin }; }
-  start(kind) { this.kind = kind; this.on = true; this.G.sheet(); this.G.go('fight'); put(); if (kind === 'air') this.air(); else this.man(); }
+  start(kind) { this.kind = kind; this.on = true; this.G.sheet(); this.G.go('fight'); put(); if (kind === 'air') this.air(); else if (kind === 'zm') this.zm(); else this.man(); }
+  /* ---------- зомби ---------- */
+  zm() {
+    const G = this.G, cfg = { mode: 'zm', lv: 1, seed: 1 + Math.floor(Math.random() * 1e6), buy: 25000, T0: 0, pl: [this.me()] }; let off = now() - 1, pt = 0, seq = 0; const log = new Horde(cfg), T = () => (pt || now()) - off;
+    zmStart(G, log, 0, { T, solo: true, paused: () => { const p = !document.querySelector('#sheet').hidden; if (p && !pt) pt = now(); else if (!p && pt) { off += now() - pt; pt = 0; } return p; }, push: (t, k, d, p, w, x) => { const e = { i: ++seq, t, f: 0, k, d: Math.round(d * 10) / 10, p, w, x }; log.add(e); return e; }, done: s => { this.on = false; G.zmEnd(s, log, true); } });
+  }
   /* ---------- по людям ---------- */
   man() {
     const G = this.G, cfg = { mode: 'dm', lim: 0, dur: 120000, T0: now() + 3000, pl: [this.me(), { id: 'bot', name: 'Цель', gun: 'berkut', skin: 'shok' }] }, log = new Log(cfg); let seq = 0; if (G.eye.who.on) { G.sigs = G.eye.who.m; G.eye.who.m = new Map(); } G.eye.who.solo = 1;

@@ -3,15 +3,15 @@ import { GUNS } from './guns.js';
 export const START = 800, CAP = 16000, WIN = 3250, LOSE = [1400, 1900, 2400, 2900, 3400];
 /** сколько платят за выбитого разным оружием */
 export const PAY = { berkut: 300, osa: 600, bars: 300, tulpar: 900, sunkar: 100, he: 300 };
-export const PRICE = { berkut: 0, osa: 1250, tulpar: 1800, bars: 2900, sunkar: 4750, kev: 650, helm: 1000, he: 300, fl: 200, sm: 300 };
-export const SHOP = Object.keys(PRICE), NADES = ['he', 'fl', 'sm'], MAXN = { he: 1, fl: 2, sm: 1 };
+export const PRICE = { berkut: 0, osa: 1250, tulpar: 1800, bars: 2900, sunkar: 4750, kev: 650, helm: 1000, he: 300, fl: 200, sm: 300 }, MED = 350;
+export const SHOP = Object.keys(PRICE), NADES = ['he', 'fl', 'sm'], MAXN = { he: 1, fl: 2, sm: 1, med: 2 }, SHOPZ = SHOP.map(i => i === 'helm' ? 'med' : i); PRICE.med = MED; // против зомби шлем не нужен, на его месте аптечка
 export const GOODS = {
   berkut: { h: 'всегда с тобой' }, osa: { h: 'поливать вблизи' }, tulpar: { h: 'в упор' }, bars: { h: 'на все случаи' }, sunkar: { h: 'один точный выстрел' },
-  kev: { n: 'Броня', h: 'гасит урон в тело' }, helm: { n: 'Броня + шлем', h: 'и в голову тоже' }, he: { n: 'Хаешка', h: 'взрыв, до 98 урона' }, fl: { n: 'Флешка', h: 'слепит на 3 секунды' }, sm: { n: 'Смок', h: 'стена дыма' },
+  kev: { n: 'Броня', h: 'гасит урон в тело' }, helm: { n: 'Броня + шлем', h: 'и в голову тоже' }, he: { n: 'Хаешка', h: 'взрыв, до 98 урона' }, fl: { n: 'Флешка', h: 'слепит на 3 секунды' }, sm: { n: 'Смок', h: 'стена дыма' }, med: { n: 'Аптечка', h: '+60 здоровья' },
 };
 export const title = i => GUNS[i] ? GUNS[i].n : GOODS[i].n;
 /** снаряжение: m — деньги, gun — основной ствол, arm — броня 0…100, log — купленное в эту закупку */
-export const gear = (m = START) => ({ m, gun: null, arm: 0, helm: false, he: 0, fl: 0, sm: 0, log: [] });
+export const gear = (m = START) => ({ m, gun: null, arm: 0, helm: false, he: 0, fl: 0, sm: 0, med: 0, log: [] });
 const slot = i => GUNS[i] ? 'gun' : i === 'kev' || i === 'helm' ? 'arm' : i;
 export const has = (g, i) => i === 'berkut' || (GUNS[i] ? g.gun === i : i === 'kev' ? g.arm >= 100 : i === 'helm' ? g.helm && g.arm >= 100 : g[i] >= MAXN[i]);
 export const price = (g, i) => i === 'helm' ? g.helm ? PRICE.kev : g.arm >= 100 ? PRICE.helm - PRICE.kev : PRICE.helm : PRICE[i];

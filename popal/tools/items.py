@@ -61,7 +61,15 @@ def helm():
     g = kev(); n0 = len(g.parts)
     for o in g.parts: g.move(o, Tm(3.4, 4, -3.5) @ Matrix.Scale(.94, 4))
     shell(g, (-11.4, -14, -8.6), .92); return g
-I = {'he': (he, (-9, -17, 8), (.1, 0, 1.35), 62), 'fl': (fl, (-9, -18, 7), (.1, 0, 1.4), 62), 'sm': (sm, (-9, -18, 8), (.1, 0, 1.5), 62), 'kev': (kev, (-34, -78, 24), (0, 5, 1.2), 62), 'helm': (helm, (-30, -82, 26), (-3.0, 2, -1.0), 62)}
+def med(g=None):
+    """аптечка: белый чемоданчик с сердцем"""
+    g = Gun('he'); r = lambda x0, x1, z0, z1, q: [(x0, z0, q), (x1, z0, q), (x1, z1, q), (x0, z1, q)]
+    g.sect(r(-6.2, 6.2, -4.6, 4.2, 1.5), -2.3, 2.3, mat='white', bev=.45, seg=3); g.sect(r(-6.32, 6.32, .75, 1.35, .1), -2.42, 2.42, mat='gray', bev=.08); g.sect(r(-5.2, -3.7, .1, 2.0, .3), -2.75, -2.2, mat='zinc', bev=.1); g.sect(r(3.7, 5.2, .1, 2.0, .3), -2.75, -2.2, mat='zinc', bev=.1)
+    for x in (-2.5, 2.5): g.sect(r(x - .45, x + .45, 3.9, 6.0, .2), -.55, .55, mat='gray', bev=.12)
+    g.sect(r(-3.1, 3.1, 5.4, 6.5, .5), -.65, .65, mat='dcl', bev=.22, seg=3); P = []
+    for i in range(40): t = i / 40 * 2 * math.pi; P.append((.165 * 16 * math.sin(t) ** 3, .165 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) - .55))
+    g.sect(P, -2.85, -2.2, mat='red', bev=.16, seg=3); return g
+I = {'he': (he, (-9, -17, 8), (.1, 0, 1.35), 62), 'fl': (fl, (-9, -18, 7), (.1, 0, 1.4), 62), 'sm': (sm, (-9, -18, 8), (.1, 0, 1.5), 62), 'kev': (kev, (-34, -78, 24), (0, 5, 1.2), 62), 'med': (med, (-9, -26, 8), (0, 0, .6), 62), 'helm': (helm, (-30, -82, 26), (-3.0, 2, -1.0), 62)}
 if __name__ == '__main__':
     n, out = sys.argv[1:3]; spp = int(sys.argv[3]) if len(sys.argv) > 3 else 48; s = reset(); f, loc, at, lens = I[n]; g = f(); o = g.finish(); wide = n in ('kev', 'helm')
     if wide: # облегает тело

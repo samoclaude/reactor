@@ -3,9 +3,10 @@
 // Камера к этому моменту уже разрешена: тогда браузер отдаёт настоящий локальный адрес, и связь по домашней сети поднимается надёжнее.
 import { Log } from './rules.js';
 import { SHOP } from './shop.js';
+import { Horde } from './horde.js';
 const URL_ = 'https://ulfqprrjdyycznobirxw.supabase.co', PUB = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVsZnFwcnJqZHl5Y3pub2Jpcnh3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTg4NTMsImV4cCI6MjEwOTM3NDg1M30.zIjRlMNnqg59jZRprHcCoIkoBiIis45vw5vP4bhF_tc'; // публичный ключ (anon), такой же лежит в остальных играх
 const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js', ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
-export const VER = 2; const now = () => performance.now(), QS = new URLSearchParams(location.search);
+export const VER = 3; const now = () => performance.now(), QS = new URLSearchParams(location.search);
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CYR = { 'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'У': 'Y', 'Х': 'X' };
 export const rnd = n => { const b = new Uint8Array(n); try { crypto.getRandomValues(b); } catch (e) { for (let i = 0; i < n; i++) b[i] = Math.random() * 256; } let s = ''; for (const x of b) s += ABC[x % ABC.length]; return s; };
 export const norm = s => String(s || '').toUpperCase().replace(/[А-ЯЁ]/g, c => CYR[c] || '').replace(/[^A-Z0-9]/g, '').slice(0, 4);
@@ -73,11 +74,11 @@ export class Net {
   gap(m, id) { if (!this.log || m.n !== this.n || !Array.isArray(m.c)) return; const i = this.log.cfg.pl.findIndex(q => q.id === id); for (let k = 0; k < m.c.length; k++) { const h = this.log.have(k); if (m.c[k] > h && (k === i || m.c[k] > h + 2) && now() - (this.nq || 0) > 120) { this.nq = now(); this.send('need', { n: this.n, i: k, a: h }, id); } } }
   /* ---------- бой ---------- */
   start(extra) { if (!this.host) return; const R = this.room; R.ph = 'game'; R.n++; const cfg = { ...R.cfg, ...extra, T0: now() + (extra && extra.wait || 9000), pl: R.seats.filter(Boolean).map(s => ({ id: s.id, name: s.name, gun: s.gun, skin: s.skin })) }; this.share(); this.send('go', { cfg, n: R.n }); setTimeout(() => { if (this.n === R.n) this.send('go', { cfg, n: R.n }); }, 500); this.begin(cfg, R.n); }
-  begin(cfg, n, L) { cfg.pl.forEach(p => { p.name = clean(p.name) || 'Игрок'; }); this.n = n; this.log = new Log(cfg); this.i = cfg.pl.findIndex(p => p.id === this.id); for (const e of L || []) this.log.add(ev(e)); this.seq = this.log.have(this.i); this.again = new Set(); this.stats = {}; if (this.room) this.room.ph = 'game'; this.on('go', cfg); }
+  begin(cfg, n, L) { cfg.pl.forEach(p => { p.name = clean(p.name) || 'Игрок'; }); this.n = n; this.log = cfg.mode === 'zm' ? new Horde(cfg) : new Log(cfg); this.i = cfg.pl.findIndex(p => p.id === this.id); for (const e of L || []) this.log.add(ev(e)); this.seq = this.log.have(this.i); this.again = new Set(); this.stats = {}; if (this.room) this.room.ph = 'game'; this.on('go', cfg); }
   /** моё событие (попадание, покупка, бросок): сразу себе и всем */
   hit(t, k, d, p, w, x) { const e = { i: ++this.seq, t: Math.round(t * 10) / 10, f: this.i, k, d: Math.round(d * 10) / 10, p, w, x }; this.log.add(e); if (this.up) this.send('e', { n: this.n, L: [e] }); return e; }
   /** хозяин отмечает в журнале, что игрок вышел: иначе раунд будет ждать его вечно */
-  lost_(id) { if (!this.log || this.log.cfg.mode !== 'cs') return; const k = this.log.cfg.pl.findIndex(p => p.id === id); if (k >= 0) this.hit(this.T(), k, 0, 7, ''); }
+  lost_(id) { if (!this.log || !['cs', 'zm'].includes(this.log.cfg.mode)) return; const k = this.log.cfg.pl.findIndex(p => p.id === id); if (k >= 0) this.hit(this.T(), k, 0, 7, ''); }
   lobby() { if (this.host && this.room) { this.room.ph = 'lobby'; this.room.seats.forEach(s => { if (s) s.ready = false; }); this.send('end', { n: this.n }); this.share(); } this.log = null; }
   /* ---------- напрямую ---------- */
   close(p) { if (p && p.pc) { try { p.pc.close(); } catch (e) {} } if (p) { p.pc = p.e = p.u = null; p.ice = []; p.lan = null; } }
@@ -90,5 +91,5 @@ export class Net {
   /** худшая связь в комнате: {ms, how: 'lan' | 'net' | 'sb' | 'wait'} */
   link() { let ms = 0, how = 'lan', n = 0; for (const s of this.others()) { const p = this.P.get(s.id); if (!p || !p.ok) { how = 'wait'; n++; continue; } n++; ms = Math.max(ms, p.rtt); const h = p.direct ? (p.lan ? 'lan' : 'net') : 'sb'; if (['lan', 'net', 'sb', 'wait'].indexOf(h) > ['lan', 'net', 'sb', 'wait'].indexOf(how)) how = h; } return n ? { ms, how } : null; }
 }
-const KNOW = new Set(SHOP.flatMap(i => [i, '-' + i])), NUM = v => Number.isFinite(+v) ? +v : 0, ev = e => ({ i: NUM(e.i) | 0, t: NUM(e.t), f: NUM(e.f) | 0, k: NUM(e.k) | 0, d: Math.max(0, Math.min(250, NUM(e.d))), p: NUM(e.p) | 0, w: KNOW.has(e.w) ? e.w : '', x: Array.isArray(e.x) ? e.x.slice(0, 12).map(NUM) : undefined });
+const KNOW = new Set([...SHOP, 'med'].flatMap(i => [i, '-' + i])), NUM = v => Number.isFinite(+v) ? +v : 0, ev = e => ({ i: NUM(e.i) | 0, t: NUM(e.t), f: NUM(e.f) | 0, k: NUM(e.k) | 0, d: Math.max(0, Math.min(250, NUM(e.d))), p: NUM(e.p) | 0, w: KNOW.has(e.w) ? e.w : '', x: Array.isArray(e.x) ? e.x.slice(0, 12).map(NUM) : undefined });
 const safe = m => ({ name: clean(m && m.name) || 'Игрок', gun: String(m && m.gun || 'berkut').replace(/[^a-z]/g, '').slice(0, 10), skin: String(m && m.skin || 'alau').replace(/[^a-z]/g, '').slice(0, 10), ready: !!(m && m.ready), scan: !!(m && m.scan) });

@@ -9,7 +9,7 @@ export const U = { uEnv: { value: null }, uDet: { value: null }, uUp: { value: V
 const VERT = /* glsl */`
 attribute vec4 acol; attribute vec4 apar; varying vec2 vU; varying vec3 vN; varying vec3 vP; varying vec3 vO; varying vec3 vM; varying vec4 vC; varying vec4 vA;
 void main(){ vU = uv; vC = acol; vA = apar; vO = position * 100.; vM = normal; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const LIGHT = /* glsl */`
+export const LIGHT = /* glsl */`
 uniform sampler2D uEnv; uniform vec3 uUp; uniform vec3 uAmb; uniform float uKey; uniform float uFlash; uniform vec3 uFlashP; uniform float uExp; uniform float uFade;
 vec3 envm(vec3 d, float l){ vec2 u = vec2(atan(d.x, -d.z) * .15915494 + .5, acos(clamp(d.y, -1., 1.)) * .31830989); vec3 c = textureLod(uEnv, u, l).rgb; float m = max(c.r, max(c.g, c.b)); return c * c * (1. + 2.6 * smoothstep(.78, 1., m)); }
 vec2 brdf(float r, float nv){ vec4 q = r * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04); float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; return vec2(-1.04, 1.04) * a + q.zw; }
