@@ -2,7 +2,7 @@
 import { GUNS } from './guns.js';
 export const START = 800, CAP = 16000, WIN = 3250, LOSE = [1400, 1900, 2400, 2900, 3400];
 /** сколько платят за выбитого разным оружием */
-export const PAY = { berkut: 300, osa: 600, bars: 300, tulpar: 900, sunkar: 100, he: 300 };
+export const PAY = { berkut: 300, osa: 600, bars: 300, tulpar: 900, sunkar: 100, he: 300, knife: 1500 };
 export const PRICE = { berkut: 0, osa: 1250, tulpar: 1800, bars: 2900, sunkar: 4750, kev: 650, helm: 1000, he: 300, fl: 200, sm: 300 }, MED = 350;
 export const SHOP = Object.keys(PRICE), NADES = ['he', 'fl', 'sm'], MAXN = { he: 1, fl: 2, sm: 1, med: 2 }, SHOPZ = SHOP.map(i => i === 'helm' ? 'med' : i); PRICE.med = MED; // против зомби шлем не нужен, на его месте аптечка
 export const GOODS = {

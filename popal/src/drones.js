@@ -86,6 +86,12 @@ export class Air extends World {
   }
   kill(d) { this.pay(d.K.pay); d.st = 'fall'; d.t = 0; d.sm = 0; this.kills++; this.boom(d.p, .55 * d.K.s); this.G.snd.play('boom', .8, d.K.s > 1.5 ? .7 : rr(1.05, 1.25)); d.v.multiplyScalar(.5); d.v.y = 1.1; d.v.addScaledVector(this.v.copy(d.p).normalize(), .9); d.rot.forEach((r, i) => { if (i % 2 === 0) r.f = V3(rr(-1.6, 1.6), rr(1, 2.6), rr(-1.6, 1.6)); }); this.on && this.on('kill', d); }
   under() { const h = this.hit(0, 0, .012); if (!h || this.S.length && this.fog(0, 0, h.d.p.length())) return null; const d = h.d; return { id: d, n: d.K.n, hp: Math.max(0, d.hp / d.max), x: d.x, y: d.y - (d.K.hh + .05) * d.k * d.K.s, weak: h.weak }; }
+  /** нож: дрон рядом или шар плазмы на подлёте */
+  slash() {
+    const out = []; for (let i = this.B.length - 1; i >= 0; i--) { const b = this.B[i]; if (b.t < 0 || b.p.length() > 2.2) continue; const q = this.proj(b.p, {}); if (q.z > .1 && Math.hypot(q.x, q.y) < .62) { this.B.splice(i, 1); this.boom(b.p, .3); out.push({ x: clamp(q.x, -.5, .5), y: clamp(q.y, -.3, .3), ball: 1 }); } }
+    for (const d of this.L) { if (d.st === 'fall' || d.z < .3 || d.p.length() > 2.7 || Math.hypot(d.x, d.y) > .42) continue; const m = 70; d.hp -= m; d.hit = 1; this.dmg += Math.min(m, Math.max(0, d.hp + m)); this.sparks(d.p, 10, .8, [1, .8, .4]); d.v.addScaledVector(this.v.copy(d.p).normalize(), 2.2 / d.K.s); if (d.st === 'charge') { d.st = 'fly'; d.cd = rr(1.6, 2.8); } const kill = d.hp <= 0; if (kill) this.kill(d); out.push({ x: d.x, y: d.y, dmg: m, weak: false, kill, cut: false, n: d.K.n }); }
+    return out;
+  }
   /** взрыв хаешки в точке p: отдаёт то же, что и shot */
   blast(p, Rm = 2.7) { const out = []; for (const d of this.L) { if (d.st === 'fall') continue; const l = d.p.distanceTo(p) - d.K.cr * d.K.s; if (l > Rm) continue; const m = Math.round(130 * (1 - .75 * Math.max(0, l) / Rm)); d.hp -= m; d.hit = 1; this.dmg += Math.min(m, Math.max(0, d.hp + m)); d.v.addScaledVector(this.v.copy(d.p).sub(p).normalize(), 3.2 * (1 - l / Rm) / d.K.s); if (d.st === 'charge') { d.st = 'fly'; d.cd = rr(1.6, 2.8); } const kill = d.hp <= 0; if (kill) this.kill(d); if (d.z > .2) out.push({ x: d.x, y: d.y, dmg: m, weak: false, kill, cut: false, n: d.K.n }); } for (let i = this.B.length - 1; i >= 0; i--) if (this.B[i].p.distanceTo(p) < Rm * .8) { this.boom(this.B[i].p, .3); this.B.splice(i, 1); } return out; }
   /** флешка: все, кто её видел, глохнут */

@@ -52,6 +52,8 @@ def drone(name, N=1024):
         if q.any(): print('  ', k, p.add(k, co[q] - (np.array(g.rc, np.float32) if k == 'mag' else 0), no[q], uv[q], col[q], par[q]))
     xf = lambda v: [round(v[0] / 100, 5), round(v[2] / 100, 5), round(-v[1] / 100, 5)]
     p.save(f'{ROOT}/data/g_{name}.gz', {'rots': [[*xf(r), r[3]] for r in g.rots], 'eye': [*xf(g.eye), g.eye[3] / 100], 'mz': [xf(m) for m in g.mz], 'size': g.size / 100}); print(name, round(time.time() - t0), 'с')
+def blade(name, N=1024):
+    t0 = time.time(); reset(); g = guns.EXTRA[name](); o = g.finish(); unwrap(o); bake(o, name, N); me = o.data; co, no, uv = verts(me, True); uv = np.stack([uv[:, 0], 1 - uv[:, 1]], 1); nf = len(me.polygons); mid = np.empty(nf, np.int32); me.attributes['mid'].data.foreach_get('value', mid); M = list(MATS.values()); K = list(MATS); col = np.array([[*[c * 255 for c in m[0]], m[1] * 255] for m in M])[mid].repeat(3, 0); par = np.array([[m[2] * 255, m[3] * 255, SPEC.get(k, 0) * 40, 0] for k, m in zip(K, M)])[mid].repeat(3, 0); p = Pack(); print('  ', p.add('body', co, no, uv, col, par)); p.save(f'{ROOT}/data/g_{name}.gz', {}); print(name, round(time.time() - t0), 'с')
 def sleeve(w, e, n=48, m=84, seed=1):
     rs = np.random.RandomState(seed); d = (e - w).astype(float); L = np.linalg.norm(d); d /= L; a = np.cross(d, [0, 0, 1]); a /= np.linalg.norm(a); b = np.cross(d, a); ph = rs.rand(9) * 6.28; V_ = []
     for i in range(m):
@@ -96,4 +98,4 @@ def hand_all():
         q = T_.reshape(-1); r = p.add(k, P[q], NN[q], np.zeros((len(q), 2)), np.round(col[q]), np.round(par[q])); print('  ', r); xf = lambda v: [round(float(v[0]) / 100, 4), round(float(v[2]) / 100, 4), round(float(-v[1]) / 100, 4)]; meta['wrist'][k] = xf(w); meta['elbow'][k] = xf(e)
     p.save(f'{ROOT}/data/hands.gz', meta); print('руки', round(time.time() - t0), 'с')
 if __name__ == '__main__':
-    for n in sys.argv[1:] or [*guns.GUNS, 'hands']: hand_all() if n == 'hands' else drone(n) if n in drones.DRONES else gun(n)
+    for n in sys.argv[1:] or [*guns.GUNS, 'hands']: hand_all() if n == 'hands' else drone(n) if n in drones.DRONES else blade(n) if n in guns.EXTRA else gun(n)

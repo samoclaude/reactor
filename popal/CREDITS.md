@@ -1,6 +1,6 @@
 # «Попал!» — откуда что
 
-Пять стволов, три дрона, четыре зомби (`tools/zombies.py`), гранаты, броня, перчатки, окраски, шейдеры, силуэты и анимация сделаны для этой игры кодом (Blender и three.js, скрипты в `tools/`). Чужих моделей и музыки нет.
+Пять стволов, нож, три дрона, четыре зомби (`tools/zombies.py`), гранаты, броня, перчатки, окраски, шейдеры, силуэты и анимация сделаны для этой игры кодом (Blender и three.js, скрипты в `tools/`). Чужих моделей и музыки нет.
 
 ## Распознавание людей
 Всё считается внутри телефона, видео никуда не отправляется.
@@ -25,6 +25,8 @@
 - сухой щелчок — Rolly-SFX, CC0, https://freesound.org/people/Rolly-SFX/sounds/528708/
 - хаешка и флешка: взрыв — bmlake, CC BY 3.0, https://freesound.org/people/bmlake/sounds/251617/ ; хлопок смока — LeMudCrab, CC0, https://freesound.org/people/LeMudCrab/sounds/163458/
 - взрывы дронов — j1987, CC0, https://freesound.org/people/j1987/sounds/140727/ и unfa, CC0, https://freesound.org/people/unfa/sounds/352143/
+
+- нож: клинок и удар — rubberduck, CC0, https://opengameart.org/node/86018 и https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
 
 Остальное CC0, из наших прошлых игр:
 - попадания и взмахи — Kenney (Impact Sounds) и Pixabay; аплодисменты — dianadesim, https://freesound.org/s/130330/

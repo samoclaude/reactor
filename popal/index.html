@@ -14,39 +14,39 @@
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://samoclaude.github.io/reactor/popal/cover.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=3.1">
+<link rel="stylesheet" href="style.css?v=3.2">
 <!-- ?v= у модулей, чтобы браузер не брал старые из кэша: версию меняет tools/site.py. У моделей распознавания версия своя, в src/det.js -->
 <script type="importmap">
 { "imports": {
-  "./src/audio.js": "./src/audio.js?v=3.1",
-  "./src/buy.js": "./src/buy.js?v=3.1",
-  "./src/cam.js": "./src/cam.js?v=3.1",
-  "./src/det.js": "./src/det.js?v=3.1",
-  "./src/drones.js": "./src/drones.js?v=3.1",
-  "./src/eye.js": "./src/eye.js?v=3.1",
-  "./src/fight.js": "./src/fight.js?v=3.1",
-  "./src/gfx.js": "./src/gfx.js?v=3.1",
-  "./src/guns.js": "./src/guns.js?v=3.1",
-  "./src/horde.js": "./src/horde.js?v=3.1",
-  "./src/look.js": "./src/look.js?v=3.1",
-  "./src/main.js": "./src/main.js?v=3.1",
-  "./src/nades.js": "./src/nades.js?v=3.1",
-  "./src/net.js": "./src/net.js?v=3.1",
-  "./src/rules.js": "./src/rules.js?v=3.1",
-  "./src/shop.js": "./src/shop.js?v=3.1",
-  "./src/solo.js": "./src/solo.js?v=3.1",
-  "./src/tex.js": "./src/tex.js?v=3.1",
-  "./src/ui.js": "./src/ui.js?v=3.1",
-  "./src/view.js": "./src/view.js?v=3.1",
-  "./src/world.js": "./src/world.js?v=3.1",
-  "./src/zombies.js": "./src/zombies.js?v=3.1",
-  "./src/zrig.js": "./src/zrig.js?v=3.1",
-  "./lib/jsqr.js": "./lib/jsqr.js?v=3.1",
-  "./lib/qr.js": "./lib/qr.js?v=3.1",
-  "./lib/tf.js": "./lib/tf.js?v=3.1",
-  "./lib/three.js": "./lib/three.js?v=3.1" } }
+  "./src/audio.js": "./src/audio.js?v=3.2",
+  "./src/buy.js": "./src/buy.js?v=3.2",
+  "./src/cam.js": "./src/cam.js?v=3.2",
+  "./src/det.js": "./src/det.js?v=3.2",
+  "./src/drones.js": "./src/drones.js?v=3.2",
+  "./src/eye.js": "./src/eye.js?v=3.2",
+  "./src/fight.js": "./src/fight.js?v=3.2",
+  "./src/gfx.js": "./src/gfx.js?v=3.2",
+  "./src/guns.js": "./src/guns.js?v=3.2",
+  "./src/horde.js": "./src/horde.js?v=3.2",
+  "./src/look.js": "./src/look.js?v=3.2",
+  "./src/main.js": "./src/main.js?v=3.2",
+  "./src/nades.js": "./src/nades.js?v=3.2",
+  "./src/net.js": "./src/net.js?v=3.2",
+  "./src/rules.js": "./src/rules.js?v=3.2",
+  "./src/shop.js": "./src/shop.js?v=3.2",
+  "./src/solo.js": "./src/solo.js?v=3.2",
+  "./src/tex.js": "./src/tex.js?v=3.2",
+  "./src/ui.js": "./src/ui.js?v=3.2",
+  "./src/view.js": "./src/view.js?v=3.2",
+  "./src/world.js": "./src/world.js?v=3.2",
+  "./src/zombies.js": "./src/zombies.js?v=3.2",
+  "./src/zrig.js": "./src/zrig.js?v=3.2",
+  "./lib/jsqr.js": "./lib/jsqr.js?v=3.2",
+  "./lib/qr.js": "./lib/qr.js?v=3.2",
+  "./lib/tf.js": "./lib/tf.js?v=3.2",
+  "./lib/three.js": "./lib/three.js?v=3.2" } }
 </script>
-<script>window.BUILD = '3.1'; window.HUB = '../games/';</script>
+<script>window.BUILD = '3.2'; window.HUB = '../games/';</script>
 </head>
 <body>
 <video id="cam" playsinline muted hidden></video>
@@ -72,6 +72,7 @@
       <button id="pRel" class="pad" data-ui aria-label="Перезарядка"><svg viewBox="0 0 48 48"><path d="M37 19A14.500 14.500 0 1 0 38.500 26"/><path d="M38.500 9v10.500H28"/></svg><em><b>9</b><i>/9</i></em></button>
       <button id="pTorch" class="pad" data-ui hidden aria-label="Фонарик"><svg viewBox="0 0 48 48"><path d="M16 8h16v8l-4 6v18h-8V22l-4-6z"/><path d="M16 15h16M24 27v4"/></svg></button>
       <div id="nades" hidden><button class="pad" data-ui data-n="he" aria-label="Хаешка"><img src="img/i_he.webp" alt=""><em></em></button><button class="pad" data-ui data-n="fl" aria-label="Флешка"><img src="img/i_fl.webp" alt=""><em></em></button><button class="pad" data-ui data-n="sm" aria-label="Смок"><img src="img/i_sm.webp" alt=""><em></em></button><button class="pad" data-ui data-n="med" aria-label="Аптечка"><img src="img/i_med.webp" alt=""><em></em></button></div>
+      <button id="pKnife" class="pad" data-ui aria-label="Нож"><svg viewBox="0 0 48 48"><path d="M8 40l8.500-8.500"/><path d="M14.500 26.500l7 7"/><path d="M18.500 30L39 6.500c3 10-2.500 21-14 30z"/></svg></button>
       <button id="pSwap" class="pad" data-ui hidden aria-label="Сменить ствол"><img alt=""></button>
     </div>
     <button id="bBuy" data-ui hidden>Закупка</button>
@@ -83,7 +84,7 @@
   <div id="sheet" hidden></div>
   <div id="turn" hidden></div>
 </div>
-<script type="module" src="./src/main.js?v=3.1"></script>
+<script type="module" src="./src/main.js?v=3.2"></script>
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {}));</script>
 </body>
 </html>

@@ -56,6 +56,9 @@ put('hiss', fade(norm(mix(norm(lc) * .75, (norm(gs) * .34 + norm(lp(rn_, 9000)) 
 put('pin', fade(norm(mix(norm(cutx(load(H + 'snip.mp3'), .02, .16)), at(norm(pitch(tk, 1.3)) * .5, .07)), .7), b=.06), 56)
 ks = onset(zz('keys')); put('cash', fade(norm(mix(norm(cutx(P[1], .66, .12)) * .7, at(norm(sl(ks, .34)) * .6, .03)), .75), b=.14), 56)
 put('vest', fade(norm(mix(norm(cutx(load(H + 'cloth2.mp3'), .30, .50, .12)) * .75, at(norm(onset(zz('lock'))[:int(.22 * SR)]) * .7, .36)), .8), b=.10), 56)
+# нож: взмах и попадание (клинки — rubberduck, CC0)
+RD = '/home/claude/1993velezpadilla-source/config-old-3/assets/audio/cc0_horror_library/'; bl = [onset(load(f'{RD}rpg_sfx_rubberduck/blade_0{i}.ogg'), .05) for i in (1, 2, 3)]; fl_ = onset(load(f'{RD}breaking_falling_hits/bfh1_hit_08.ogg'))
+put('slash', fade(norm(mix(norm(hp(pitch(wh1, 1.35), 500)) * .9, at(norm(hp(pitch(bl[1], 1.1), 1500)) * .28, .03)), .75), .004, .1), 64); put('stab', fade(norm(mix(norm(lp(fl_, 1500)), norm(hp(pitch(bl[0], 1.15), 1800))[:int(.16 * SR)] * .34), .9), .001, .1), 64)
 h = {}; b = b''
 for k, v in OUT.items(): h[k] = [len(b), len(v)]; b += v
 j = json.dumps(h, separators=(',', ':')).encode(); open(f'{ROOT}/data/snd.bin', 'wb').write(struct.pack('<I', len(j)) + j + b); print(len(OUT), 'звуков', (len(b) + len(j)) // 1024, 'КБ')

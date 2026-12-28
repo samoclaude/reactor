@@ -27,7 +27,7 @@ class Game {
   tap() { this.snd.unlock(); this.snd.play('tap', .5); }
   async boot() {
     this.applySet(); try { this.view = new View($('#c')); } catch (e) { UI.ask('Не запускается', ['Браузер не дал включить 3D. Открой игру в свежем Chrome или Safari.'], []); return; } this.eye = new Eye(this.cam); this.eye.tilt = at => { const q = this.fakeQ || this.mo.quatAt(at - 85); return q ? roll(q) : 0; }; this.nades = new Nades(this); this.fight = new Fight(this); this.layout(true); UI.home(); this.view.r.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; UI.ask('Видеопамять кончилась', ['Телефон закрыл 3D-картинку. Перезагрузи страницу.'], [btn('Перезагрузить', 'cta', () => location.reload())]); });
-    this.env(false); requestAnimationFrame(t => this.frame(t)); try { await this.view.load([this.S.gun]); } catch (e) { console.error(e); } this.rest = Promise.all([this.view.load(ORDER), this.snd.load(), this.nades.load(), document.fonts && document.fonts.load('italic 900 40px "Sofia Sans Extra Condensed"', '0Аа')]).then(() => this.view.ammo(this.view.am || 7, this.view.amx || 9, '')).catch(e => { console.error(e); this.bad = e; });
+    this.env(false); requestAnimationFrame(t => this.frame(t)); try { await this.view.load([this.S.gun]); } catch (e) { console.error(e); } this.rest = Promise.all([this.view.load([...ORDER, 'knife']), this.snd.load(), this.nades.load(), document.fonts && document.fonts.load('italic 900 40px "Sofia Sans Extra Condensed"', '0Аа')]).then(() => this.view.ammo(this.view.am || 7, this.view.amx || 9, '')).catch(e => { console.error(e); this.bad = e; });
     this.think();
   }
   think() { if (Cam.can() && !QS.has('lazy')) setTimeout(() => { if (this.scr === 'home') this.brain(); }, 1200); }
