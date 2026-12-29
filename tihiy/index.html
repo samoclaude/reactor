@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Тихий час</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Хоррор на прохождение: ночь, заброшенный санаторий, камера и фонарик. Иди тихо, она слышит.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23080a08'/%3E%3Cpath d='M32 30 8 62h48z' fill='%23e8dfc8' opacity='.35'/%3E%3Ccircle cx='32' cy='24' r='9' fill='%23e8dfc8'/%3E%3C/svg%3E">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta property="og:title" content="Тихий час">
+<meta property="og:description" content="Хоррор на прохождение: ночь, заброшенный санаторий, камера и фонарик. Иди тихо, она слышит.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://samoclaude.github.io/reactor/tihiy/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="fonts.css?v=1.0">
+<style>
+html,body{margin:0;height:100%;background:#000}
+#pre{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000;color:#b9b2a4;font:300 18px/1.4 'PT Sans',sans-serif;letter-spacing:.12em}
+#ph{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:24px max(24px,env(safe-area-inset-right)) calc(34px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));background:linear-gradient(180deg,#0000 30%,#000d 72%),#000 url(phone.jpg) center/cover;color:#ece7da;font:400 17px/1.5 'PT Sans',system-ui,sans-serif}
+#ph[hidden],#pre[hidden]{display:none}
+#ph h1{margin:0;font:300 clamp(54px,19vw,96px)/.98 Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+#ph p{margin:0;max-width:30em}
+#ph button{appearance:none;border:0;border-radius:12px;min-height:54px;padding:0 22px;background:#e8dfc8;color:#14120c;font:700 18px 'PT Sans',system-ui,sans-serif;align-self:stretch;max-width:420px}
+#ph a{color:inherit;opacity:.7;padding:8px 0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="pre">Загрузка…</div>
+<div id="ph" hidden>
+  <h1>Тихий час</h1>
+  <p>Это игра для компьютера: нужны клавиатура, мышь и звук погромче. Отправь ссылку и открой её на ноутбуке в Chrome или Edge.</p>
+  <button type="button" id="send">Отправить ссылку</button>
+  <a href="../games/">‹ Все игры</a>
+</div>
+<script>
+// На телефоне играть нечем (нет клавиатуры и мыши), поэтому тяжёлые файлы там не качаем. ?pc — открыть всё равно.
+(() => {
+  const phone = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches && !/[?&]pc/.test(location.search);
+  if (phone) {
+    document.getElementById('pre').hidden = true; document.getElementById('ph').hidden = false;
+    const b = document.getElementById('send'), url = location.origin + location.pathname;
+    b.onclick = async () => {
+      try { if (navigator.share) { await navigator.share({ title: 'Тихий час', url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+      try { await navigator.clipboard.writeText(url); b.textContent = 'Ссылка скопирована'; } catch (e) { b.textContent = url.replace(/^https?:\/\//, ''); }
+    };
+    return;
+  }
+  window.__V = '1.0'; window.__PK = 'data/textures.bin'; window.__HUB = '../games/'; window.__DL = { total: 35491223 };
+  const s = document.createElement('script'); s.src = 'game.js?v=1.0'; s.onerror = () => { document.getElementById('pre').textContent = 'Не загрузилось. Обнови страницу'; }; document.body.append(s);
+})();
+</script>
+</body>
+</html>
