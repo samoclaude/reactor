@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {image} from './pack.js';
 const V3=(x=0,y=0,z=0)=>new T.Vector3(x,y,z), V4=()=>new T.Vector4();
-export const Q={tex:1,sh:2048,msaa:4,vol:1,name:'high'};
+export const Q={tex:1,nt:1,sh:2048,msaa:4,vol:1,lite:0,name:'high'};
 // ---------------------------------------------------------------- shared uniforms
 const black=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1); black.needsUpdate=true;
 export const U={
@@ -61,7 +61,12 @@ float cookie(float c,vec3 ld){ // brightness profile of a real torch: hot spot, 
 float shF(vec3 w,vec3 n,float nl){
   vec4 q=uFm*vec4(w+n*(.010+.022*(1.-nl)),1.); if(q.w<=0.) return 0.; vec3 s=q.xyz/q.w*.5+.5; if(s.x<0.||s.y<0.||s.x>1.||s.y>1.) return 0.; s.z-=.00004;
   float r=ign(gl_FragCoord.xy)*6.2832,k=0.; vec2 e=vec2(cos(r),sin(r))*uShR; 
-  for(int i=0;i<8;i++){ float f=sqrt((float(i)+.5)/8.); k+=textureLod(tFs,vec3(s.xy+e*f*1.8,s.z),0.); e=mat2(-.7374,.6755,-.6755,-.7374)*e; } return k*.125; }
+#ifdef LITE
+  e*=1.5; k=textureLod(tFs,vec3(s.xy+e,s.z),0.)+textureLod(tFs,vec3(s.xy-e,s.z),0.)+textureLod(tFs,vec3(s.xy+vec2(-e.y,e.x)*.6,s.z),0.); return k*.3333;
+#else
+  for(int i=0;i<8;i++){ float f=sqrt((float(i)+.5)/8.); k+=textureLod(tFs,vec3(s.xy+e*f*1.8,s.z),0.); e=mat2(-.7374,.6755,-.6755,-.7374)*e; } return k*.125;
+#endif
+}
 float D_(float a,float h){ float q=h*h*(a*a-1.)+1.; return a*a/(3.14159*q*q); }
 float V_(float a,float v,float l){ float k=a*.5; return .25/((v*(1.-k)+k)*(l*(1.-k)+k)); }
 vec3 spec(vec3 N,vec3 V,vec3 L,float r,vec3 f0){ vec3 H=normalize(V+L); float a=max(r*r,.0036),nh=max(dot(N,H),0.),nv=max(dot(N,V),.03),nl=max(dot(N,L),0.),vh=max(dot(V,H),0.); return (f0+(1.-f0)*pow(1.-vh,5.))*D_(a,nh)*V_(a,nv,nl)*nl; }
@@ -111,7 +116,13 @@ void main(){
   vec3 dp1=dFdx(vW),dp2=dFdy(vW); vec2 du1=dFdx(vUv),du2=dFdy(vUv); vec3 b1=cross(dp2,Ng),b2=cross(Ng,dp1); vec3 Tn=b1*du1.x+b2*du2.x,Bn=b1*du1.y+b2*du2.y; float im=max(dot(Tn,Tn),dot(Bn,Bn)); vec3 N=Ng; if(im>1e-16){ im=inversesqrt(im); N=normalize(Tn*im*nm.x+Bn*im*nm.y+Ng*max(nm.z,.2)); }
 #endif
 #ifdef ARCH
-  { vec3 g=texture2D(tGr,vec2(vW.x+vW.z*.71,vW.y*1.3+vW.z*.35)*.083).rgb; float g2=texture2D(tGr,vec2(vW.x*.9-vW.z*.6,vW.y+vW.x*.21)*.31).g; float k=mix(1.,.62+.76*g.r,.75)*mix(1.,.80+.4*g2,.6); alb*=k; rough=clamp(rough*(1.12-.35*g.b),.05,1.); }
+  { vec3 g=texture2D(tGr,vec2(vW.x+vW.z*.71,vW.y*1.3+vW.z*.35)*.083).rgb; 
+#ifdef LITE
+  float k=mix(1.,.62+.76*g.r,.75);
+#else
+  float g2=texture2D(tGr,vec2(vW.x*.9-vW.z*.6,vW.y+vW.x*.21)*.31).g; float k=mix(1.,.62+.76*g.r,.75)*mix(1.,.80+.4*g2,.6);
+#endif
+   alb*=k; rough=clamp(rough*(1.12-.35*g.b),.05,1.); }
 #endif
   // ---- baked light
   vec3 E;
@@ -128,14 +139,23 @@ void main(){
 #if defined(DYN)||defined(CHAR)
   vec3 n2=N*N; ivec3 ng=ivec3(N.x<0.?1:0,N.y<0.?1:0,N.z<0.?1:0); vec3 El=n2.x*uA[ng.x]+n2.y*uA[2+ng.y]+n2.z*uA[4+ng.z]; vec3 Em=vec3(0.);
 #endif
-  float occ=1.; for(int i=0;i<uSn;i++){ vec3 d=uSph[i].xyz-vW; float l2=dot(d,d)+1e-4,r=uSph[i].w; 
+#ifdef LITE
+#define NSPH min(uSn,6)
+#else
+#define NSPH uSn
+#endif
+  float occ=1.; for(int i=0;i<NSPH;i++){ vec3 d=uSph[i].xyz-vW; float l2=dot(d,d)+1e-4,r=uSph[i].w; 
 #ifdef CHAR
     if(l2<r*r*4.) continue;
 #endif
     float h=clamp(dot(N,d)*inversesqrt(l2)*.8+.2,0.,1.); occ*=1.-min(h*r*r/l2,1.)*.78; }
   vec3 S=vec3(0.),f0=mix(vec3(.04),alb,metal); vec3 Ld=uWd*(Em.g*3.+1e-5);
   float lv=min(1.,dot(El,vec3(9.)));
+#ifdef LITE
+  for(int i=0;i<2;i++){ if(uLp[i].w>0.){ vec3 L=uLp[i].xyz-vW; float d2=dot(L,L); L*=inversesqrt(d2); float k=1./(d2+.25); Ld+=L*k*dot(uLk[i],vec3(.33)); if(i==0) S+=spec(N,V,L,max(rough,.16),f0)*uLk[i]*k*lv*occ; } }
+#else
   for(int i=0;i<4;i++){ if(uLp[i].w<=0.) continue; vec3 L=uLp[i].xyz-vW; float d2=dot(L,L); L*=inversesqrt(d2); float k=1./(d2+.25); Ld+=L*k*dot(uLk[i],vec3(.33)); S+=spec(N,V,L,max(rough,.16),f0)*uLk[i]*k*lv*occ; }
+#endif
 #ifdef ARCH
   float ll=length(Ld); if(ll>1e-6){ Ld/=ll; float rt=clamp((.30+max(dot(N,Ld),0.))/(.30+max(dot(Ng,Ld),0.)),.35,2.); E=(El+Em)*mix(1.,rt,.85); } else E=El+Em;
 #else
@@ -202,7 +222,12 @@ void main(){ vec3 N=normalize(vN); vec3 V=uCam-vW; float dist=length(V); V/=dist
   vec3 g=texture2D(tGr,vUv*1.7+vW.xy*.31).rgb; float g2=texture2D(tGr,vUv*4.3).g; float sk=texture2D(tGr,vec2((vW.x+vW.z)*1.9,vW.y*.13)).b; float dirt=clamp(.05+smoothstep(.45,1.,g.r)*.16+smoothstep(.5,.95,sk)*.24+smoothstep(.58,.9,g2)*.14,0.,.8)*uK.x+uK.y*.6; N=normalize(N+(vec3(g.g,g2,g.b)-.5)*.05);
   vec3 L=uFp-vW; float d2=dot(L,L),d=sqrt(d2); L/=d; float c=dot(-L,uFd); vec3 S=vec3(0.); E+=uAmb;
   if(c>uFa.y&&uFc.r>0.){ float k=cookie(c,L)*ATT(d2)*shF(vW,N,abs(dot(N,L))); E+=uFc*k*(.25+.75*abs(dot(N,L))); S+=spec(N,V,L,.10+.25*g2*dirt,vec3(.05))*uFc*k*1.2; }
-  for(int i=0;i<4;i++){ if(uLp[i].w<=0.) continue; vec3 l=uLp[i].xyz-vW; float q=dot(l,l); l*=inversesqrt(q); S+=spec(N,V,l,.16,vec3(.05))*uLk[i]/(q+.25); }
+#ifdef LITE
+#define NGL 1
+#else
+#define NGL 4
+#endif
+  for(int i=0;i<NGL;i++){ if(uLp[i].w<=0.) continue; vec3 l=uLp[i].xyz-vW; float q=dot(l,l); l*=inversesqrt(q); S+=spec(N,V,l,.16,vec3(.05))*uLk[i]/(q+.25); }
   if(uIr>0.){ E+=uIr*.8/(1.+dist*dist*.16); S+=spec(N,V,V,.12,vec3(.05))*uIr*1.5/(1.+dist*dist*.16); }
   float fr=.03+.6*pow(1.-max(dot(N,V),0.),4.); vec3 col=vC.rgb*vec3(.42,.43,.40)*E*dirt+S+fr*E*.35*vec3(.7,.8,1.); gl_FragColor=vec4(col,clamp(dirt+fr*.3+uK.z,0.,1.)); }`;
 // depth only
@@ -233,8 +258,8 @@ export const DEPTH=depthMat();
 const TX={}; let RD=null; export function setRenderer(r){ RD=r }
 export async function tex(name,{srgb=false,scale=1,wrap=true,flip=true}={}){
   if(TX[name]) return TX[name];
-  return TX[name]=(async()=>{ let im=await image(name,{imageOrientation:flip?'flipY':'none',premultiplyAlpha:'none',colorSpaceConversion:'none'}); const s=Q.tex*scale; if(s<1&&im.width>256){ const j=await createImageBitmap(im,{resizeWidth:Math.max(128,im.width*s|0),resizeHeight:Math.max(128,im.height*s|0),resizeQuality:'high',premultiplyAlpha:'none',colorSpaceConversion:'none'}); im.close(); im=j; }
-    const t=new T.Texture(im); t.flipY=false; t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace; t.wrapS=t.wrapT=wrap?T.RepeatWrapping:T.ClampToEdgeWrapping; t.anisotropy=Q.tex<1?4:8; t.generateMipmaps=true; t.minFilter=T.LinearMipmapLinearFilter; t.needsUpdate=true; if(RD) RD.initTexture(t); im.close?.(); return t; })();
+  return TX[name]=(async()=>{ let im=await image(name,{imageOrientation:flip?'flipY':'none',premultiplyAlpha:'none',colorSpaceConversion:'none'}); const s=(name.endsWith('_n.webp')?Q.nt:Q.tex)*scale; if(s<1&&im.width>256){ const j=await createImageBitmap(im,{resizeWidth:Math.max(128,im.width*s|0),resizeHeight:Math.max(128,im.height*s|0),resizeQuality:'high',premultiplyAlpha:'none',colorSpaceConversion:'none'}); im.close(); im=j; }
+    const t=new T.Texture(im); t.flipY=false; t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace; t.wrapS=t.wrapT=wrap?T.RepeatWrapping:T.ClampToEdgeWrapping; t.anisotropy=Q.lite?2:Q.tex<1?4:8; t.generateMipmaps=true; t.minFilter=T.LinearMipmapLinearFilter; t.needsUpdate=true; if(RD) RD.initTexture(t); im.close?.(); return t; })();
 }
 export function canvasTex(c,srgb=true,wrap=false){ const t=new T.CanvasTexture(c); t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace; t.anisotropy=8; t.wrapS=t.wrapT=wrap?T.RepeatWrapping:T.ClampToEdgeWrapping; return t; }
 export const flat=(r,g,b)=>{ const t=new T.DataTexture(new Uint8Array([r,g,b,255]),1,1); t.needsUpdate=true; return t };
@@ -247,7 +272,7 @@ let texInfo={};
 const cache={};
 export async function material(name,kind,floor,opt={}){ // kind: ARCH | PROP | DYN | CHAR
   const key=name+kind+(kind==='CHAR'?Math.random():kind==='DYN'?(opt.key||'')+Math.random():floor); if(cache[key]) return cache[key];
-  const def={[kind]:1}; if(kind==='ARCH'||kind==='PROP') def.STATIC=1; const uni={...U}; const s=SPEC[name]||[1,1]; let side=T.FrontSide; const o={};
+  const def={[kind]:1}; if(kind==='ARCH'||kind==='PROP') def.STATIC=1; if(Q.lite) def.LITE=1; const uni={...U}; const s=SPEC[name]||[1,1]; let side=T.FrontSide; const o={};
   if(kind==='ARCH'||kind==='PROP') Object.assign(uni,FLR[floor]); if(opt.uA) uni.uA=opt.uA;
   uni.uK={value:new T.Vector4(s[0],s[1],1,0)}; uni.uTint={value:V3(1,1,1)};
   if(['glass','glassy','shard','water'].includes(name)){ uni.tC=uni.tGr; const g=name==='glass'?[1.,.10,0]:name==='shard'?[.5,.12,.05]:name==='water'?[.2,.5,.3]:[.4,.10,.10]; uni.uK.value.set(g[0],g[1],g[2],0);
